@@ -12,14 +12,17 @@ import {
 } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Contact MGB Mobiles Mahindra Showroom Anantapur | NH-44 Directions & Phone",
+  title:
+    "Contact MGB Mobiles Mahindra Showroom Anantapur & Hindupur | Directions & Phone",
   description:
-    "Visit MGB Mobiles Mahindra Showroom & Service Centre on NH-44 Highway, Kakkalapalli, Anantapur (515002). Call +91 6303804206, get Google Maps directions, or enquire online.",
+    "Visit MGB Mobiles Authorized Mahindra Dealerships on NH-44 Highway, Kakkalapalli, Anantapur (515002) and Hindupur, Andhra Pradesh. Call +91 6303804206, get Google Maps directions, or enquire online.",
   path: "/contact",
   keywords: [
     "Mahindra showroom near me",
     "Car showroom near me",
     "MGB Mobiles Anantapur address",
+    "MGB Mobiles Hindupur",
+    "Mahindra dealer in Hindupur",
     "MGB Mobiles phone number",
   ],
 });
@@ -45,7 +48,7 @@ export default function ContactPage() {
             Showroom Locator & Support
           </span>
           <h1 className="mt-1.5 font-heading text-3xl font-bold sm:text-4xl">
-            Contact MGB Mobiles, Anantapur
+            Contact MGB Mobiles – Anantapur &amp; Hindupur
           </h1>
           <div className="mt-4 flex flex-wrap gap-6 text-sm text-slate-300">
             <span className="inline-flex items-center gap-2">
@@ -69,13 +72,13 @@ export default function ContactPage() {
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-2xl font-bold text-[#0B192C]">
-              Showroom &amp; Service Centre
+              Showrooms &amp; Service Centres
             </h2>
             <Link
               href={`/locations/${PRIMARY_LOCATION_SLUG}`}
               className="text-xs font-semibold text-[#E31837] hover:underline"
             >
-              View Detailed Showroom &amp; Nearby Areas Page →
+              View Anantapur NH-44 Showroom Details →
             </Link>
           </div>
           <div

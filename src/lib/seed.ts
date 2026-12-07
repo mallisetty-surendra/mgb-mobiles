@@ -1278,6 +1278,22 @@ export const SEED_LOCATIONS: Omit<DealershipLocation, "id">[] = [
     isPrimary: true,
     isActive: true,
   },
+  {
+    name: "MGB Mobiles – Hindupur Mahindra Dealership",
+    type: "Sales Showroom",
+    address: "Authorized Mahindra Dealership",
+    city: "Hindupur, Sri Sathya Sai District, Andhra Pradesh",
+    pincode: "",
+    phone: "+91 6303804206",
+    whatsapp: "916303804206",
+    businessHours: "Mon – Sat: 9:30 AM – 6:30 PM (Except National Holidays)",
+    mapEmbedUrl:
+      "https://maps.google.com/maps?q=MGB+Mobiles+Mahindra+Hindupur+Andhra+Pradesh&t=&z=14&ie=UTF8&iwloc=&output=embed",
+    directionsUrl:
+      "https://www.google.com/maps/search/?api=1&query=MGB+Mobiles+Mahindra+Hindupur+Andhra+Pradesh",
+    isPrimary: false,
+    isActive: true,
+  },
 ];
 
 export const SEED_TESTIMONIALS: Omit<Testimonial, "id" | "createdAt">[] = [

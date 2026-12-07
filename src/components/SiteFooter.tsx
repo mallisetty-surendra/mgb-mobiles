@@ -11,7 +11,7 @@ export function SiteFooter({
   locations: DealershipLocation[];
   settings: SiteSettings;
 }) {
-  const primaryLoc = locations.find((l) => l.isPrimary) || locations[0];
+  const locationsList = locations.length > 0 ? locations : [];
 
   return (
     <footer className="bg-[#0A0A0A] text-slate-300">
@@ -36,7 +36,7 @@ export function SiteFooter({
             </div>
             <p className="text-sm leading-relaxed text-slate-400">
               Authorized Mahindra dealership for SUVs, Electric SUVs, and Commercial
-              Vehicles in Anantapur, Andhra Pradesh.
+              Vehicles in Anantapur &amp; Hindupur, Andhra Pradesh.
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <Clock className="h-4 w-4 text-[#E31837]" />
@@ -103,17 +103,21 @@ export function SiteFooter({
           {/* Showroom Contact */}
           <div>
             <h3 className="font-heading text-sm font-semibold uppercase tracking-wider text-white">
-              Anantapur Showroom
+              Showrooms &amp; Contact
             </h3>
             <div className="mt-4 space-y-3 text-sm">
-              {primaryLoc && (
-                <div className="flex items-start gap-2.5">
+              {locationsList.map((loc) => (
+                <div key={loc.id} className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#E31837]" />
                   <span className="text-slate-400">
-                    {primaryLoc.address}, {primaryLoc.city} – {primaryLoc.pincode}
+                    <strong className="text-slate-200">
+                      {loc.isPrimary ? "Anantapur" : loc.city.split(",")[0]}:
+                    </strong>{" "}
+                    {[loc.address, loc.city].filter(Boolean).join(", ")}
+                    {loc.pincode ? ` – ${loc.pincode}` : ""}
                   </span>
                 </div>
-              )}
+              ))}
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#E31837]" />
                 <a
@@ -143,7 +147,7 @@ export function SiteFooter({
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} MGB Mobiles – Authorized Mahindra Dealer,
-            Anantapur. *Ex-showroom prices & terms apply.
+            Anantapur &amp; Hindupur. *Ex-showroom prices &amp; terms apply.
           </p>
           <Link
             href="/admin"

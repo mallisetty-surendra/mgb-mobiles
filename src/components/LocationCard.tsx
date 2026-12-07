@@ -42,7 +42,8 @@ export function LocationCard({
           <div className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#E31837]" />
             <span>
-              {location.address}, {location.city} – {location.pincode}
+              {[location.address, location.city].filter(Boolean).join(", ")}
+              {location.pincode ? ` – ${location.pincode}` : ""}
             </span>
           </div>
           <div className="flex items-center gap-2.5">

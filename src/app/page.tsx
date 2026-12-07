@@ -350,10 +350,10 @@ export default function HomePage() {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-[#E31837]">
-                Visit Us in Anantapur
+                Visit Us in Anantapur &amp; Hindupur
               </span>
               <h2 className="mt-1 font-heading text-2xl font-bold text-[#0B192C] sm:text-3xl">
-                Showroom & Service Centre
+                Showrooms &amp; Service Centres
               </h2>
             </div>
             <Link
