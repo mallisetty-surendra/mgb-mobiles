@@ -199,19 +199,9 @@ export const SEED_CATEGORIES: Omit<Category, "id">[] = [
     name: "Commercial Vehicles",
     tagline: "Built to Power Every Enterprise",
     description:
-      "Multi-energy Mahindra VEERO and heavy-duty Bolero MaXX Pik-Up City & HD models for urban and highway logistics.",
+      "Multi-energy Mahindra VEERO, heavy-duty Bolero MaXX Pik-Up City & HD, Bolero Pik-Up, and Bolero Camper models for urban and highway logistics.",
     imageUrl: "/images/banners/veero-clean.png",
     sortOrder: 3,
-    isActive: true,
-  },
-  {
-    slug: "pickups",
-    name: "Pickups",
-    tagline: "Proven Toughness Across Every Terrain",
-    description:
-      "Versatile double-cab Bolero Camper and high-payload Bolero Pik-Up solutions trusted across Rayalaseema.",
-    imageUrl: "/images/vehicles/bolero-camper.png",
-    sortOrder: 4,
     isActive: true,
   },
 ];
@@ -1071,7 +1061,7 @@ export const SEED_VEHICLES: Omit<Vehicle, "id" | "createdAt" | "updatedAt">[] = 
   {
     slug: "mahindra-bolero-camper",
     name: "Mahindra Bolero Camper",
-    categorySlug: "pickups",
+    categorySlug: "commercial-vehicles",
     tagline: "Crew & Cargo. Ready for Any Terrain.",
     startingPrice: 922000,
     priceDisplay: "₹9.22 Lakh*",
@@ -1130,7 +1120,7 @@ export const SEED_VEHICLES: Omit<Vehicle, "id" | "createdAt" | "updatedAt">[] = 
   {
     slug: "mahindra-bolero-pik-up",
     name: "Mahindra Bolero Pik-Up",
-    categorySlug: "pickups",
+    categorySlug: "commercial-vehicles",
     tagline: "India's No. 1 Commercial Pickup Workhorse",
     startingPrice: 956000,
     priceDisplay: "₹9.56 Lakh*",

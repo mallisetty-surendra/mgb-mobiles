@@ -34,7 +34,7 @@ export async function generateMetadata({
   return buildPageMetadata({
     title: "New Mahindra Cars, SUVs, EVs & Commercial Vehicles in Anantapur | MGB Mobiles",
     description:
-      "Browse all Mahindra SUVs, Electric SUVs, Commercial Vehicles, and Pickups at MGB Mobiles, NH-44 Highway, Anantapur. Compare prices, specs, fuel types, and offers.",
+      "Browse all Mahindra SUVs, Electric SUVs, and Commercial Vehicles (including VEERO & Bolero Pickups) at MGB Mobiles, NH-44 Highway, Anantapur.",
     path: "/vehicles",
     keywords: [
       "New cars in Anantapur",
@@ -80,7 +80,7 @@ export default async function VehiclesPage({
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-300">
             Compare models currently offered at MGB Mobiles across SUVs, Born-Electric
-            SUVs, Commercial Vehicles, and Pickups. *Ex-showroom prices shown.
+            SUVs, and Commercial Vehicles. *Ex-showroom prices shown.
           </p>
         </div>
       </div>

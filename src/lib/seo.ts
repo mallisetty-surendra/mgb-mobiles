@@ -307,7 +307,7 @@ export function buildOfferCatalogJsonLd(offers: Offer[]) {
       validThrough: o.validUntil,
       url: o.vehicleSlug
         ? absoluteUrl(`/vehicles/${o.vehicleSlug}`)
-        : absoluteUrl("/offers"),
+        : absoluteUrl("/vehicles"),
       seller: {
         "@type": "AutoDealer",
         "@id": `${SITE_URL}/#autodealer`,

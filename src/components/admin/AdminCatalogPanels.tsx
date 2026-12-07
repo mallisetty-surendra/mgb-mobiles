@@ -266,8 +266,8 @@ export function AdminBannersPanel({
                 imageUrl: "/images/banners/scorpio-n-hero-clean.png",
                 primaryCtaLabel: "Explore Vehicles",
                 primaryCtaHref: "/vehicles",
-                secondaryCtaLabel: "View Latest Offers",
-                secondaryCtaHref: "/offers",
+                secondaryCtaLabel: "Contact Us",
+                secondaryCtaHref: "/contact",
                 sortOrder: banners.length + 1,
                 isActive: true,
               },
@@ -460,7 +460,7 @@ export function AdminBannersPanel({
               onChange={(e) =>
                 setEditing({ ...editing, secondaryCtaLabel: e.target.value })
               }
-              placeholder="Secondary CTA Label (e.g. View Latest Offers)"
+              placeholder="Secondary CTA Label (e.g. Contact Us)"
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
@@ -468,7 +468,7 @@ export function AdminBannersPanel({
               onChange={(e) =>
                 setEditing({ ...editing, secondaryCtaHref: e.target.value })
               }
-              placeholder="Secondary CTA Link (e.g. /offers)"
+              placeholder="Secondary CTA Link (e.g. /contact)"
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input

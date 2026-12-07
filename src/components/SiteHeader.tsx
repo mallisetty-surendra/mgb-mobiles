@@ -123,14 +123,8 @@ export function SiteHeader({
             )}
           </div>
 
-          <Link href="/offers" className={navLinkClass("/offers")}>
-            Latest Offers
-          </Link>
           <Link href="/finance" className={navLinkClass("/finance")}>
             Finance
-          </Link>
-          <Link href="/service" className={navLinkClass("/service")}>
-            Service
           </Link>
           <Link href="/about" className={navLinkClass("/about")}>
             About Us
@@ -210,25 +204,11 @@ export function SiteHeader({
             </div>
 
             <Link
-              href="/offers"
-              onClick={() => setMobileOpen(false)}
-              className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#0B192C] hover:bg-slate-50"
-            >
-              Latest Offers
-            </Link>
-            <Link
               href="/finance"
               onClick={() => setMobileOpen(false)}
               className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#0B192C] hover:bg-slate-50"
             >
               Finance & EMI Calculator
-            </Link>
-            <Link
-              href="/service"
-              onClick={() => setMobileOpen(false)}
-              className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#0B192C] hover:bg-slate-50"
-            >
-              Service Booking
             </Link>
             <Link
               href="/about"

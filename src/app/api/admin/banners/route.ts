@@ -15,8 +15,8 @@ export async function POST(req: Request) {
     imageUrl: String(b.imageUrl || "/images/banners/scorpio-n-hero-clean.png"),
     primaryCtaLabel: String(b.primaryCtaLabel || "Explore Vehicles"),
     primaryCtaHref: String(b.primaryCtaHref || "/vehicles"),
-    secondaryCtaLabel: String(b.secondaryCtaLabel || "View Latest Offers"),
-    secondaryCtaHref: String(b.secondaryCtaHref || "/offers"),
+    secondaryCtaLabel: String(b.secondaryCtaLabel || "Contact Us"),
+    secondaryCtaHref: String(b.secondaryCtaHref || "/contact"),
     sortOrder: Number(b.sortOrder ?? 1),
     isActive: b.isActive === undefined ? true : Boolean(b.isActive),
   });
@@ -38,8 +38,8 @@ export async function PUT(req: Request) {
     imageUrl: String(b.imageUrl || "/images/banners/scorpio-n-hero-clean.png"),
     primaryCtaLabel: String(b.primaryCtaLabel || "Explore Vehicles"),
     primaryCtaHref: String(b.primaryCtaHref || "/vehicles"),
-    secondaryCtaLabel: String(b.secondaryCtaLabel || "View Latest Offers"),
-    secondaryCtaHref: String(b.secondaryCtaHref || "/offers"),
+    secondaryCtaLabel: String(b.secondaryCtaLabel || "Contact Us"),
+    secondaryCtaHref: String(b.secondaryCtaHref || "/contact"),
     sortOrder: Number(b.sortOrder ?? 1),
     isActive: Boolean(b.isActive),
   });

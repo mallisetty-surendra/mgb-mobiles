@@ -17,7 +17,6 @@ import { EmiCalculator } from "@/components/EmiCalculator";
 import { HeroSlider } from "@/components/HeroSlider";
 import { JsonLd } from "@/components/JsonLd";
 import { LocationCard } from "@/components/LocationCard";
-import { OfferCard } from "@/components/OfferCard";
 import { TestimonialCarousel } from "@/components/TestimonialCarousel";
 import { VehicleCard } from "@/components/VehicleCard";
 import {
@@ -155,7 +154,13 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
+        <div
+          className={`mt-8 grid gap-6 ${
+            categories.length === 3
+              ? "md:grid-cols-2 lg:grid-cols-3"
+              : "md:grid-cols-2"
+          }`}
+        >
           {categories.map((cat) => {
             const catVehicles = vehicles.filter((v) => v.categorySlug === cat.slug);
             return (
@@ -252,37 +257,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Latest Dealership Offers */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#E31837]">
-              Current Promotions
-            </span>
-            <h2 className="mt-1 font-heading text-2xl font-bold text-[#0B192C] sm:text-3xl">
-              Latest Offers at MGB Mobiles
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Active dealership schemes — expired offers are automatically hidden.
-              *Terms and conditions apply.
-            </p>
-          </div>
-          <Link
-            href="/offers"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E31837] hover:underline"
-          >
-            View All Active Offers <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {offers.slice(0, 3).map((offer) => (
-            <OfferCard key={offer.id} offer={offer} />
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Why Choose MGB Mobiles */}
+      {/* 4. Why Choose MGB Mobiles */}
       <section className="bg-[#0B192C] py-16 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="max-w-2xl">
@@ -464,15 +439,11 @@ export default function HomePage() {
                 <Link href="/vehicles?category=electric-suvs" className="font-semibold text-[#E31837] hover:underline">
                   Electric SUVs
                 </Link>{" "}
-                (BE 6, XEV 9e),{" "}
+                (BE 6, XEV 9e), and{" "}
                 <Link href="/vehicles?category=commercial-vehicles" className="font-semibold text-[#E31837] hover:underline">
                   Commercial Vehicles
                 </Link>{" "}
-                (VEERO, Bolero MaXX Pik-Up), and{" "}
-                <Link href="/vehicles?category=pickups" className="font-semibold text-[#E31837] hover:underline">
-                  Pickups
-                </Link>
-                .
+                (VEERO, Bolero MaXX Pik-Up, Bolero Pik-Up, Bolero Camper).
               </p>
             </article>
 
@@ -500,11 +471,11 @@ export default function HomePage() {
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-600">
                 Save on your new vehicle with seasonal cash benefits, exchange
-                bonuses, corporate schemes, and commercial fleet packages. Browse{" "}
-                <Link href="/offers" className="font-semibold text-[#E31837] hover:underline">
-                  active Mahindra offers in Anantapur
+                bonuses, corporate schemes, and commercial fleet packages.{" "}
+                <Link href="/contact" className="font-semibold text-[#E31837] hover:underline">
+                  Contact MGB Mobiles Anantapur
                 </Link>{" "}
-                updated live from our dealership desk.
+                for the latest on-road quotes and schemes.
               </p>
             </article>
 
@@ -514,7 +485,10 @@ export default function HomePage() {
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-600">
                 From clear ex-showroom &amp; on-road quotations to{" "}
-                <Link href="/service" className="font-semibold text-[#E31837] hover:underline">
+                <Link
+                  href={`/locations/${PRIMARY_LOCATION_SLUG}`}
+                  className="font-semibold text-[#E31837] hover:underline"
+                >
                   authorized Mahindra servicing and genuine spare parts
                 </Link>
                 , MGB Mobiles supports every stage of ownership with trained sales

@@ -35,8 +35,8 @@ export function SiteFooter({
               </div>
             </div>
             <p className="text-sm leading-relaxed text-slate-400">
-              Authorized Mahindra dealership for SUVs, Electric SUVs, Commercial
-              Vehicles, and Pickups in Anantapur, Andhra Pradesh.
+              Authorized Mahindra dealership for SUVs, Electric SUVs, and Commercial
+              Vehicles in Anantapur, Andhra Pradesh.
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <Clock className="h-4 w-4 text-[#E31837]" />
@@ -75,18 +75,8 @@ export function SiteFooter({
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link href="/offers" className="transition hover:text-white">
-                  Latest Dealership Offers
-                </Link>
-              </li>
-              <li>
                 <Link href="/finance" className="transition hover:text-white">
                   Finance & EMI Calculator
-                </Link>
-              </li>
-              <li>
-                <Link href="/service" className="transition hover:text-white">
-                  Book Vehicle Service
                 </Link>
               </li>
               <li>
