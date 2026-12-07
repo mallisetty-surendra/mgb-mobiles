@@ -174,7 +174,6 @@ export function buildAutoDealerJsonLd(
           "Thursday",
           "Friday",
           "Saturday",
-          "Sunday",
         ],
         opens: "09:30",
         closes: "18:30",

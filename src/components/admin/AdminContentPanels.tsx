@@ -56,7 +56,7 @@ export function AdminLocationsPanel({
               pincode: "515002",
               phone: "+91 6303804206",
               whatsapp: "916303804206",
-              businessHours: "Mon – Sun: 9:30 AM – 6:30 PM",
+              businessHours: "Mon – Sat: 9:30 AM – 6:30 PM",
               mapEmbedUrl: "",
               directionsUrl: "",
               isPrimary: false,

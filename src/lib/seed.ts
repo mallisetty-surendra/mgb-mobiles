@@ -14,7 +14,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   primaryPhone: "+91 6303804206",
   whatsappNumber: "916303804206",
   email: "sales@mgbmobiles.com",
-  businessHours: "Mon – Sun: 9:30 AM – 6:30 PM",
+  businessHours: "Mon – Sat: 9:30 AM – 6:30 PM",
   aboutIntro:
     "MGB Mobiles is an authorized Mahindra passenger, electric, and commercial vehicle dealership serving Anantapur and the wider Rayalaseema region in Andhra Pradesh. Located along the Hyderabad–Bangalore Highway (NH-44) at Kakkalapalli Village, we bring Mahindra's complete range of rugged SUVs, next-generation born-electric SUVs, and dependable commercial vehicles under one roof.",
   vision:
@@ -1270,7 +1270,7 @@ export const SEED_LOCATIONS: Omit<DealershipLocation, "id">[] = [
     pincode: "515002",
     phone: "+91 6303804206",
     whatsapp: "916303804206",
-    businessHours: "Mon – Sun: 9:30 AM – 6:30 PM (Except National Holidays)",
+    businessHours: "Mon – Sat: 9:30 AM – 6:30 PM (Except National Holidays)",
     mapEmbedUrl:
       "https://maps.google.com/maps?q=MGB+Mobiles+Mahindra+Kakkalapalli+Anantapur+515002&t=&z=14&ie=UTF8&iwloc=&output=embed",
     directionsUrl:
