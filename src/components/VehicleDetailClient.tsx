@@ -122,7 +122,8 @@ export function VehicleDetailClient({
                   src={currentImg}
                   alt={`${vehicle.name} ${galleryTab} view at MGB Mobiles Mahindra Anantapur`}
                   className={`h-full w-full ${
-                    currentImg.startsWith("/images/vehicles/") &&
+                    (currentImg.startsWith("/images/vehicles/") ||
+                      currentImg.startsWith("/images/lmm/")) &&
                     currentImg.toLowerCase().endsWith(".png") &&
                     !currentImg.includes("interior") &&
                     !currentImg.includes("camper")
@@ -170,15 +171,17 @@ export function VehicleDetailClient({
               <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
                 <div className="text-xs font-medium text-slate-500">
                   {activeVariant
-                    ? `${activeVariant.name} Ex-Showroom Price`
-                    : "Starting Ex-Showroom Price"}
+                    ? `${activeVariant.name} Price`
+                    : vehicle.startingPrice > 0
+                    ? "Starting Ex-Showroom Price"
+                    : "Dealership Quotation"}
                 </div>
                 <div className="mt-0.5 font-heading text-2xl font-bold text-[#E31837]">
                   {activeVariant?.priceDisplay || vehicle.priceDisplay}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
-                  *Ex-showroom Anantapur indicative pricing. Contact MGB Mobiles for
-                  on-road quote.
+                  *Contact MGB Mobiles Anantapur for on-road &amp; applicable EV subsidy
+                  pricing.
                 </div>
               </div>
 

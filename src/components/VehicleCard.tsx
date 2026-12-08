@@ -23,7 +23,8 @@ export function VehicleCard({
             src={vehicle.primaryImage}
             alt={`${vehicle.name} at MGB Mobiles Mahindra Showroom Anantapur`}
             className={`h-full w-full transition duration-500 group-hover:scale-103 ${
-              vehicle.primaryImage.startsWith("/images/vehicles/") &&
+              (vehicle.primaryImage.startsWith("/images/vehicles/") ||
+                vehicle.primaryImage.startsWith("/images/lmm/")) &&
               vehicle.primaryImage.toLowerCase().endsWith(".png") &&
               !vehicle.primaryImage.includes("interior") &&
               !vehicle.primaryImage.includes("camper")
@@ -71,11 +72,19 @@ export function VehicleCard({
         </div>
 
         <div className="mt-3 flex items-baseline gap-1.5">
-          <span className="text-xs font-medium text-slate-500">Starts at</span>
-          <span className="font-heading text-lg font-bold text-[#E31837]">
-            {vehicle.priceDisplay}
-          </span>
-          <span className="text-[11px] text-slate-400">Ex-showroom</span>
+          {vehicle.startingPrice > 0 ? (
+            <>
+              <span className="text-xs font-medium text-slate-500">Starts at</span>
+              <span className="font-heading text-lg font-bold text-[#E31837]">
+                {vehicle.priceDisplay}
+              </span>
+              <span className="text-[11px] text-slate-400">Ex-showroom</span>
+            </>
+          ) : (
+            <span className="font-heading text-base font-bold text-[#E31837]">
+              {vehicle.priceDisplay || "Contact Showroom for Quote"}
+            </span>
+          )}
         </div>
 
         {/* Key Specs */}

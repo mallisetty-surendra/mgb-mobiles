@@ -87,6 +87,7 @@ export default async function VehiclesPage({
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <VehicleCatalogueClient
+          key={`${category}-${q}`}
           categories={categories}
           vehicles={vehicles}
           offers={offers}

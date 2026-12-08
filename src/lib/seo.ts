@@ -282,7 +282,7 @@ export function buildVehicleJsonLd(vehicle: Vehicle) {
       "@type": "Offer",
       url,
       priceCurrency: "INR",
-      price: vehicle.startingPrice,
+      ...(vehicle.startingPrice > 0 ? { price: vehicle.startingPrice } : {}),
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: {

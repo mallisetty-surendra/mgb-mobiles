@@ -443,7 +443,11 @@ export default function HomePage() {
                 <Link href="/vehicles?category=commercial-vehicles" className="font-semibold text-[#E31837] hover:underline">
                   Commercial Vehicles
                 </Link>{" "}
-                (VEERO, Bolero MaXX Pik-Up, Bolero Pik-Up, Bolero Camper).
+                (VEERO, Bolero MaXX Pik-Up, Bolero Pik-Up, Bolero Camper), and{" "}
+                <Link href="/vehicles?category=lmm" className="font-semibold text-[#E31837] hover:underline">
+                  LMM (Last Mile Mobility)
+                </Link>{" "}
+                (UDO, Treo, Zor Grand, ZEO, Jeeto).
               </p>
             </article>
 
