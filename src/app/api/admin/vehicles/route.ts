@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { deleteVehicle, getVehicles, saveVehicle } from "@/lib/db";
@@ -43,6 +44,9 @@ export async function POST(req: Request) {
     popularityScore: Number(b.popularityScore ?? 50),
     isActive: b.isActive === undefined ? true : Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
+  revalidatePath("/vehicles");
+  revalidatePath("/sitemap.xml");
   return NextResponse.json({ vehicle }, { status: 201 });
 }
 
@@ -81,6 +85,10 @@ export async function PUT(req: Request) {
     popularityScore: Number(b.popularityScore ?? 50),
     isActive: Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
+  revalidatePath("/vehicles");
+  revalidatePath(`/vehicles/${vehicle.slug}`);
+  revalidatePath("/sitemap.xml");
   return NextResponse.json({ vehicle });
 }
 
@@ -92,5 +100,8 @@ export async function DELETE(req: Request) {
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
   deleteVehicle(id);
+  revalidatePath("/", "layout");
+  revalidatePath("/vehicles");
+  revalidatePath("/sitemap.xml");
   return NextResponse.json({ ok: true });
 }
