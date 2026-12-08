@@ -830,7 +830,18 @@ export function AdminVehiclesPanel({
   const [editing, setEditing] = useState<Partial<Vehicle> | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const formRef = useRef<HTMLFormElement>(null);
+
+  const activeCount = vehicles.filter((v) => v.isActive).length;
+  const inactiveCount = vehicles.length - activeCount;
+  const filteredVehicles = vehicles.filter((v) => {
+    if (statusFilter === "active") return v.isActive;
+    if (statusFilter === "inactive") return !v.isActive;
+    return true;
+  });
 
   function openEdit(v: Partial<Vehicle>) {
     setSaveError(null);
@@ -872,26 +883,51 @@ export function AdminVehiclesPanel({
   }
 
   async function toggleActive(v: Vehicle) {
-    await fetch("/api/admin/vehicles", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...v, isActive: !v.isActive }),
-    });
-    await onReload();
+    setBusyId(v.id);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/admin/vehicles", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...v, isActive: !v.isActive }),
+      });
+      if (!res.ok) {
+        setActionError("Failed to update vehicle status. Please try again.");
+        return;
+      }
+      await onReload();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function remove(id: number) {
     if (!confirm("Delete this vehicle model permanently?")) return;
-    await fetch(`/api/admin/vehicles?id=${id}`, { method: "DELETE" });
-    await onReload();
+    setBusyId(id);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/admin/vehicles?id=${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setActionError("Failed to delete vehicle model.");
+        return;
+      }
+      await onReload();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="font-heading text-xl font-bold text-[#0B192C]">
-          Vehicle Models ({vehicles.length})
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-xl font-bold text-[#0B192C]">
+            Vehicle Models ({vehicles.length})
+          </h2>
+          <p className="text-xs text-slate-500">
+            Toggle Active or Inactive to show or hide any vehicle across the website.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() =>
@@ -929,6 +965,56 @@ export function AdminVehiclesPanel({
           <Plus className="h-4 w-4" /> Add Vehicle Model
         </button>
       </div>
+
+      {/* Active / Inactive Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              statusFilter === "all"
+                ? "bg-[#0B192C] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            All ({vehicles.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("active")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              statusFilter === "active"
+                ? "bg-emerald-600 text-white"
+                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+            }`}
+          >
+            <span className="h-2 w-2 rounded-full bg-current" />
+            Active ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("inactive")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              statusFilter === "inactive"
+                ? "bg-slate-700 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            <span className="h-2 w-2 rounded-full bg-current" />
+            Inactive ({inactiveCount})
+          </button>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          Showing {filteredVehicles.length} of {vehicles.length} models
+        </span>
+      </div>
+
+      {actionError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+          {actionError}
+        </div>
+      )}
 
       {editing && (
         <form
@@ -1299,8 +1385,23 @@ export function AdminVehiclesPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {vehicles.map((v) => (
-              <tr key={v.id} className="hover:bg-slate-50/70">
+            {filteredVehicles.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-xs text-slate-500"
+                >
+                  No {statusFilter === "all" ? "" : statusFilter} vehicles found.
+                </td>
+              </tr>
+            ) : (
+              filteredVehicles.map((v) => (
+              <tr
+                key={v.id}
+                className={`transition hover:bg-slate-50/70 ${
+                  v.isActive ? "" : "bg-slate-50/60 opacity-80"
+                }`}
+              >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <img
@@ -1335,14 +1436,40 @@ export function AdminVehiclesPanel({
                 <td className="px-4 py-3">
                   <button
                     type="button"
-                    onClick={() => toggleActive(v)}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    role="switch"
+                    aria-checked={v.isActive}
+                    aria-label={
                       v.isActive
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-200 text-slate-600"
-                    }`}
+                        ? `Disable ${v.name}`
+                        : `Enable ${v.name}`
+                    }
+                    title={
+                      v.isActive
+                        ? "Active — click to disable on website"
+                        : "Inactive — click to enable on website"
+                    }
+                    disabled={busyId === v.id}
+                    onClick={() => toggleActive(v)}
+                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2.5 py-1 transition hover:border-slate-300 disabled:opacity-50"
                   >
-                    {v.isActive ? "Offered" : "Hidden"}
+                    <span
+                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                        v.isActive ? "bg-emerald-500" : "bg-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform ${
+                          v.isActive ? "translate-x-3.5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        v.isActive ? "text-emerald-700" : "text-slate-500"
+                      }`}
+                    >
+                      {v.isActive ? "Active" : "Inactive"}
+                    </span>
                   </button>
                 </td>
                 <td className="px-4 py-3">
@@ -1350,21 +1477,23 @@ export function AdminVehiclesPanel({
                     <button
                       type="button"
                       onClick={() => openEdit(v)}
-                      className="rounded border border-slate-300 px-2.5 py-1 font-semibold"
+                      className="rounded border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-50"
                     >
                       Edit
                     </button>
                     <button
                       type="button"
+                      disabled={busyId === v.id}
                       onClick={() => remove(v.id)}
-                      className="rounded border border-red-200 px-2 py-1 text-red-600"
+                      className="rounded border border-red-200 px-2 py-1 text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>
