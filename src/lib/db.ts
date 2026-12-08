@@ -202,8 +202,9 @@ function getPostgresUrl(): string {
     process.env.POSTGRES_URL ||
     process.env.POSTGRES_PRISMA_URL ||
     process.env.DATABASE_URL ||
-    process.env.NEON_DATABASE_URL ||
     process.env.SUPABASE_DB_URL ||
+    process.env.NEON_DATABASE_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
     ""
   ).trim();
 }
@@ -219,11 +220,25 @@ export function getDbStorageMode(): "postgres" | "vercel-tmp" | "local-sqlite" {
 
 function getPgPool(): Pool {
   if (pgPool) return pgPool;
-  const connectionString = getPostgresUrl();
+  const rawUrl = getPostgresUrl();
   const useSsl =
-    !connectionString.includes("localhost") &&
-    !connectionString.includes("127.0.0.1") &&
-    !connectionString.includes("sslmode=disable");
+    !rawUrl.includes("localhost") &&
+    !rawUrl.includes("127.0.0.1") &&
+    !rawUrl.includes("sslmode=disable");
+
+  let connectionString = rawUrl;
+  if (useSsl) {
+    try {
+      const parsed = new URL(rawUrl);
+      // Strip sslmode so pg-connection-string does not override ssl.rejectUnauthorized
+      // on Supabase / cloud poolers with strict verify-full checks.
+      parsed.searchParams.delete("sslmode");
+      connectionString = parsed.toString();
+    } catch {
+      connectionString = rawUrl;
+    }
+  }
+
   pgPool = new Pool({
     connectionString,
     max: process.env.VERCEL ? 3 : 10,
@@ -323,14 +338,21 @@ async function dbBatch(
   if (statements.length === 0) return;
   if (isPostgresEnabled()) {
     const client = existingPgClient ?? (await getPgPool().connect());
+    const ownsTransaction = !existingPgClient;
     try {
-      await client.query("BEGIN");
+      if (ownsTransaction) {
+        await client.query("BEGIN");
+      }
       for (const st of statements) {
         await client.query(toPgPlaceholders(st.sql), st.args);
       }
-      await client.query("COMMIT");
+      if (ownsTransaction) {
+        await client.query("COMMIT");
+      }
     } catch (err) {
-      await client.query("ROLLBACK").catch(() => {});
+      if (ownsTransaction) {
+        await client.query("ROLLBACK").catch(() => {});
+      }
       throw err;
     } finally {
       if (!existingPgClient) {
@@ -351,11 +373,16 @@ async function ensureInitialized(): Promise<void> {
       if (isPostgresEnabled()) {
         const client = await getPgPool().connect();
         try {
-          await client.query("SELECT pg_advisory_lock(73910421)");
+          await client.query("BEGIN");
+          // Transaction-scoped advisory lock works on both Session and Transaction (PgBouncer/Supavisor) poolers.
+          await client.query("SELECT pg_advisory_xact_lock(73910421)");
           await client.query(SCHEMA_SQL_PG);
           await seedIfEmpty(client);
+          await client.query("COMMIT");
+        } catch (err) {
+          await client.query("ROLLBACK").catch(() => {});
+          throw err;
         } finally {
-          await client.query("SELECT pg_advisory_unlock(73910421)").catch(() => {});
           client.release();
         }
       } else {

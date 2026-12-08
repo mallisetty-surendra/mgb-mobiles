@@ -273,11 +273,11 @@ export function AdminDashboardClient() {
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 space-y-4">
         {data.storageMode === "vercel-tmp" && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-            <strong>Vercel Cloud Database Required:</strong>{" "}
-            <code>POSTGRES_URL</code> / <code>DATABASE_URL</code> is not connected in
-            Vercel Storage yet. Changes saved here only update a temporary serverless
-            instance and will not sync to the public website until Postgres (Neon or
-            Supabase) is connected and redeployed.
+            <strong>Supabase Database Not Connected Yet:</strong> Connect{" "}
+            <strong>Supabase</strong> in Vercel Storage (or add{" "}
+            <code>POSTGRES_URL</code> / <code>DATABASE_URL</code> in Vercel Environment
+            Variables) and redeploy. Until then, changes saved here only affect a
+            temporary instance and will not sync to the public website.
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-3">
