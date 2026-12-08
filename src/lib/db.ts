@@ -202,6 +202,11 @@ function isTursoEnabled(): boolean {
   return Boolean(getTursoUrl());
 }
 
+export function getDbStorageMode(): "turso" | "vercel-tmp" | "local-sqlite" {
+  if (isTursoEnabled()) return "turso";
+  return process.env.VERCEL ? "vercel-tmp" : "local-sqlite";
+}
+
 function getTursoClient(): Client {
   if (tursoClient) return tursoClient;
   tursoClient = createClient({
@@ -919,7 +924,7 @@ export async function deleteHeroBanner(id: number): Promise<void> {
 export async function getCategories(includeInactive = false): Promise<Category[]> {
   const sql = includeInactive
     ? "SELECT * FROM categories ORDER BY sort_order ASC, id ASC"
-    : "SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, id ASC";
+    : "SELECT * FROM categories WHERE is_active = 1 AND EXISTS (SELECT 1 FROM vehicles v WHERE v.category_slug = categories.slug AND v.is_active = 1) ORDER BY sort_order ASC, id ASC";
   return (await dbAll(sql)).map(mapCategory);
 }
 

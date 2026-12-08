@@ -13,6 +13,7 @@ import {
   Tag,
   Wrench,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type {
   Category,
@@ -42,6 +43,7 @@ import {
 } from "./AdminLeadsPanels";
 
 interface OverviewData {
+  storageMode?: "turso" | "vercel-tmp" | "local-sqlite";
   settings: SiteSettings;
   banners: HeroBanner[];
   categories: Category[];
@@ -65,6 +67,7 @@ type AdminTab =
   | "settings";
 
 export function AdminDashboardClient() {
+  const router = useRouter();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -73,7 +76,7 @@ export function AdminDashboardClient() {
   const [tab, setTab] = useState<AdminTab>("enquiries");
 
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview");
+    const res = await fetch("/api/admin/overview", { cache: "no-store" });
     if (res.status === 401) {
       setAuthenticated(false);
       return;
@@ -82,8 +85,9 @@ export function AdminDashboardClient() {
       const json = (await res.json()) as OverviewData;
       setData(json);
       setAuthenticated(true);
+      router.refresh();
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     loadOverview();
@@ -266,7 +270,16 @@ export function AdminDashboardClient() {
       </div>
 
       {/* KPI Summary Bar */}
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 space-y-4">
+        {data.storageMode === "vercel-tmp" && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Vercel Cloud Database Required:</strong>{" "}
+            <code>TURSO_DATABASE_URL</code> is not configured in Vercel Environment
+            Variables yet. Changes made here only affect this temporary serverless
+            instance and will not sync to the public website until Turso is connected
+            and redeployed.
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <KpiCard
             label="New Leads / Enquiries"
