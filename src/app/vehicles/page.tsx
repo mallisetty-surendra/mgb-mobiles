@@ -48,9 +48,9 @@ export async function generateMetadata({
 export default async function VehiclesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; fuel?: string }>;
 }) {
-  const { category = "", q = "" } = await searchParams;
+  const { category = "", q = "", fuel = "" } = await searchParams;
   const [categories, vehicles, offers] = await Promise.all([
     getCategories(false),
     getVehicles(false),
@@ -89,12 +89,13 @@ export default async function VehiclesPage({
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <VehicleCatalogueClient
-          key={`${category}-${q}`}
+          key={`${category}-${q}-${fuel}`}
           categories={categories}
           vehicles={vehicles}
           offers={offers}
           initialCategory={category}
           initialQuery={q}
+          initialFuel={fuel}
         />
       </div>
     </div>

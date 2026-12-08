@@ -2,17 +2,41 @@
 
 import { Fuel, Gauge, Tag } from "lucide-react";
 import Link from "next/link";
+import {
+  getFuelBadgeClass,
+  getFuelStartingVariant,
+  getVehicleFuelOptions,
+  normalizeFuelLabel,
+} from "@/lib/fuel";
 import type { Offer, Vehicle } from "@/lib/types";
 import { useDealershipModals } from "./DealershipModalProvider";
 
 export function VehicleCard({
   vehicle,
   activeOffer,
+  selectedFuel = "All",
 }: {
   vehicle: Vehicle;
   activeOffer?: Offer;
+  selectedFuel?: string;
 }) {
   const { openEnquiryModal } = useDealershipModals();
+  const fuelOptions = getVehicleFuelOptions(vehicle);
+  const normalizedFuel =
+    selectedFuel && selectedFuel !== "All" ? normalizeFuelLabel(selectedFuel) : "";
+  const fuelMatchedVariant = normalizedFuel
+    ? getFuelStartingVariant(vehicle, normalizedFuel)
+    : null;
+  const shownPriceDisplay =
+    fuelMatchedVariant?.priceDisplay || vehicle.priceDisplay;
+  const shownStartingPrice =
+    fuelMatchedVariant !== null
+      ? fuelMatchedVariant.exShowroomPrice
+      : vehicle.startingPrice;
+  const enquiryVehicleLabel =
+    normalizedFuel && fuelMatchedVariant
+      ? `${vehicle.name} (${normalizedFuel} - ${fuelMatchedVariant.name})`
+      : vehicle.name;
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition duration-300 hover:-translate-y-0.5 hover:shadow-lg">
@@ -71,21 +95,42 @@ export function VehicleCard({
           </div>
         </div>
 
-        <div className="mt-3 flex items-baseline gap-1.5">
-          {vehicle.startingPrice > 0 ? (
+        <div className="mt-3 flex flex-wrap items-baseline gap-1.5">
+          {shownStartingPrice > 0 ? (
             <>
-              <span className="text-xs font-medium text-slate-500">Starts at</span>
+              <span className="text-xs font-medium text-slate-500">
+                {normalizedFuel ? `${normalizedFuel} Starts at` : "Starts at"}
+              </span>
               <span className="font-heading text-lg font-bold text-[#E31837]">
-                {vehicle.priceDisplay}
+                {shownPriceDisplay}
               </span>
               <span className="text-[11px] text-slate-400">Ex-showroom</span>
             </>
           ) : (
             <span className="font-heading text-base font-bold text-[#E31837]">
-              {vehicle.priceDisplay || "Contact Showroom for Quote"}
+              {shownPriceDisplay || "Contact Showroom for Quote"}
             </span>
           )}
         </div>
+
+        {/* Fuel Options Pills */}
+        {fuelOptions.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {fuelOptions.map((fuel) => (
+              <span
+                key={fuel}
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  normalizedFuel &&
+                  fuel.toLowerCase() === normalizedFuel.toLowerCase()
+                    ? "border-[#E31837] bg-[#E31837] text-white"
+                    : getFuelBadgeClass(fuel)
+                }`}
+              >
+                {fuel}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Key Specs */}
         <div className="mt-3.5 grid grid-cols-2 gap-2 border-y border-slate-100 py-3 text-xs text-slate-600">
@@ -121,7 +166,7 @@ export function VehicleCard({
               onClick={() =>
                 openEnquiryModal({
                   enquiryType: "Vehicle",
-                  vehicleName: vehicle.name,
+                  vehicleName: enquiryVehicleLabel,
                   title: `Enquire for ${vehicle.name}`,
                 })
               }

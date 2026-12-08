@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { normalizeFuelLabel, STANDARD_FUEL_TYPES } from "@/lib/fuel";
 import type {
   Category,
   HeroBanner,
@@ -1091,8 +1092,35 @@ export function AdminVehiclesPanel({
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Fuel Types (comma separated)
+                Fuel Types (select or comma separated)
               </label>
+              <div className="mb-1.5 flex flex-wrap gap-1.5">
+                {STANDARD_FUEL_TYPES.map((fuel) => {
+                  const current = (editing.fuelTypes || []).map((f) =>
+                    normalizeFuelLabel(f)
+                  );
+                  const active = current.includes(fuel);
+                  return (
+                    <button
+                      key={fuel}
+                      type="button"
+                      onClick={() => {
+                        const next = active
+                          ? current.filter((f) => f !== fuel)
+                          : [...current, fuel];
+                        setEditing({ ...editing, fuelTypes: next });
+                      }}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                        active
+                          ? "border-[#E31837] bg-[#E31837] text-white"
+                          : "border-slate-300 bg-white text-slate-600 hover:border-[#0B192C]"
+                      }`}
+                    >
+                      {active ? `✓ ${fuel}` : `+ ${fuel}`}
+                    </button>
+                  );
+                })}
+              </div>
               <input
                 value={(editing.fuelTypes || []).join(", ")}
                 onChange={(e) =>
@@ -1100,10 +1128,11 @@ export function AdminVehiclesPanel({
                     ...editing,
                     fuelTypes: e.target.value
                       .split(",")
-                      .map((s) => s.trim())
+                      .map((s) => normalizeFuelLabel(s))
                       .filter(Boolean),
                   })
                 }
+                placeholder="Petrol, Diesel, CNG"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -1342,6 +1371,7 @@ export function AdminVehiclesPanel({
           <VehicleVariantsColorsManager
             variants={editing.variants || []}
             colors={editing.colors || []}
+            vehicleFuelTypes={editing.fuelTypes || []}
             defaultPowertrain={editing.engineSpec || ""}
             defaultTransmission={(editing.transmissions || []).join(" / ")}
             onChange={({ variants, colors }) =>

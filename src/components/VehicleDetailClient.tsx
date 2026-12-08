@@ -12,7 +12,14 @@ import {
   Sofa,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import {
+  getFuelBadgeClass,
+  getFuelStartingVariant,
+  getVariantFuelType,
+  getVehicleFuelOptions,
+  variantMatchesFuel,
+} from "@/lib/fuel";
 import type { Offer, SiteSettings, Vehicle } from "@/lib/types";
 import { useDealershipModals } from "./DealershipModalProvider";
 import { EmiCalculator } from "./EmiCalculator";
@@ -46,16 +53,48 @@ export function VehicleDetailClient({
   const [selectedColor, setSelectedColor] = useState(
     vehicle.colors[0]?.name || ""
   );
+  const fuelOptions = useMemo(() => getVehicleFuelOptions(vehicle), [vehicle]);
+  const [selectedFuel, setSelectedFuel] = useState<string>(
+    fuelOptions.length > 1 ? "All" : fuelOptions[0] || "All"
+  );
+
+  const filteredVariants = useMemo(() => {
+    if (selectedFuel === "All") return vehicle.variants;
+    return vehicle.variants.filter((v) =>
+      variantMatchesFuel(v, selectedFuel, vehicle.fuelTypes)
+    );
+  }, [vehicle.variants, vehicle.fuelTypes, selectedFuel]);
+
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
-  const activeVariant = vehicle.variants[selectedVariantIdx];
+  const safeVariantIdx =
+    selectedVariantIdx < filteredVariants.length ? selectedVariantIdx : 0;
+  const activeVariant = filteredVariants[safeVariantIdx] || vehicle.variants[0];
+  const activeVariantFuel = activeVariant
+    ? getVariantFuelType(activeVariant, vehicle.fuelTypes)
+    : selectedFuel !== "All"
+    ? selectedFuel
+    : fuelOptions[0] || "";
 
   const emiPrice = activeVariant?.exShowroomPrice || vehicle.startingPrice;
 
+  const selectedModelSummary = `${vehicle.name}${
+    activeVariant
+      ? ` (${activeVariantFuel ? `${activeVariantFuel} - ` : ""}${activeVariant.name})`
+      : selectedFuel !== "All"
+      ? ` (${selectedFuel})`
+      : ""
+  }`;
+
   const whatsappText = encodeURIComponent(
-    `Hello MGB Mobiles Anantapur, I am interested in the ${vehicle.name}${
-      activeVariant ? ` (${activeVariant.name})` : ""
-    }${selectedColor ? ` in ${selectedColor}` : ""}. Please share on-road price and availability.`
+    `Hello MGB Mobiles Anantapur, I am interested in the ${selectedModelSummary}${
+      selectedColor ? ` in ${selectedColor}` : ""
+    }. Please share on-road price and availability.`
   );
+
+  function handleFuelSelect(fuel: string) {
+    setSelectedFuel(fuel);
+    setSelectedVariantIdx(0);
+  }
 
   return (
     <div className="bg-white">
@@ -169,12 +208,21 @@ export function VehicleDetailClient({
               <p className="mt-1.5 text-sm text-slate-600">{vehicle.tagline}</p>
 
               <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-                <div className="text-xs font-medium text-slate-500">
-                  {activeVariant
-                    ? `${activeVariant.name} Price`
-                    : vehicle.startingPrice > 0
-                    ? "Starting Ex-Showroom Price"
-                    : "Dealership Quotation"}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+                  <span>
+                    {activeVariant
+                      ? `${activeVariant.name} Ex-Showroom Price`
+                      : vehicle.startingPrice > 0
+                      ? "Starting Ex-Showroom Price"
+                      : "Dealership Quotation"}
+                  </span>
+                  {activeVariantFuel && (
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getFuelBadgeClass(activeVariantFuel)}`}
+                    >
+                      {activeVariantFuel}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 font-heading text-2xl font-bold text-[#E31837]">
                   {activeVariant?.priceDisplay || vehicle.priceDisplay}
@@ -185,27 +233,74 @@ export function VehicleDetailClient({
                 </div>
               </div>
 
-              {/* Variant Selector */}
-              {vehicle.variants.length > 0 && (
+              {/* Fuel Option Selector (Petrol / Diesel / CNG / Electric) */}
+              {fuelOptions.length > 0 && (
                 <div className="mt-5">
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Available Variants
+                    Choose Fuel Option
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {vehicle.variants.map((v, idx) => (
+                    {fuelOptions.length > 1 && (
                       <button
-                        key={v.name}
                         type="button"
-                        onClick={() => setSelectedVariantIdx(idx)}
+                        onClick={() => handleFuelSelect("All")}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                          idx === selectedVariantIdx
-                            ? "border-[#E31837] bg-[#E31837]/10 text-[#E31837]"
+                          selectedFuel === "All"
+                            ? "border-[#0B192C] bg-[#0B192C] text-white"
                             : "border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C]"
                         }`}
                       >
-                        {v.name} ({v.priceDisplay})
+                        All ({vehicle.variants.length})
                       </button>
-                    ))}
+                    )}
+                    {fuelOptions.map((fuel) => {
+                      const startVar = getFuelStartingVariant(vehicle, fuel);
+                      return (
+                        <button
+                          key={fuel}
+                          type="button"
+                          onClick={() => handleFuelSelect(fuel)}
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                            selectedFuel === fuel
+                              ? "border-[#E31837] bg-[#E31837] text-white"
+                              : "border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C]"
+                          }`}
+                        >
+                          {fuel}
+                          {startVar?.priceDisplay ? ` • ${startVar.priceDisplay}` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Variant Selector */}
+              {filteredVariants.length > 0 && (
+                <div className="mt-5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    {selectedFuel === "All"
+                      ? "Available Variants"
+                      : `${selectedFuel} Variants (${filteredVariants.length})`}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {filteredVariants.map((v, idx) => {
+                      const vFuel = getVariantFuelType(v, vehicle.fuelTypes);
+                      return (
+                        <button
+                          key={`${v.name}-${vFuel}-${idx}`}
+                          type="button"
+                          onClick={() => setSelectedVariantIdx(idx)}
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                            idx === safeVariantIdx
+                              ? "border-[#E31837] bg-[#E31837]/10 text-[#E31837]"
+                              : "border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C]"
+                          }`}
+                        >
+                          {v.name} ({v.priceDisplay})
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -244,8 +339,8 @@ export function VehicleDetailClient({
                   onClick={() =>
                     openEnquiryModal({
                       enquiryType: "Vehicle",
-                      vehicleName: vehicle.name,
-                      title: `Enquire for ${vehicle.name}`,
+                      vehicleName: selectedModelSummary,
+                      title: `Enquire for ${selectedModelSummary}`,
                       subtitle:
                         "Share your details for variant availability, offers, and on-road pricing.",
                     })
@@ -259,8 +354,8 @@ export function VehicleDetailClient({
                   onClick={() =>
                     openEnquiryModal({
                       enquiryType: "Callback",
-                      vehicleName: vehicle.name,
-                      title: `Request a Callback — ${vehicle.name}`,
+                      vehicleName: selectedModelSummary,
+                      title: `Request a Callback — ${selectedModelSummary}`,
                       subtitle:
                         "Share your phone number for variant availability and on-road pricing.",
                     })
@@ -356,14 +451,46 @@ export function VehicleDetailClient({
       {/* Variant Comparison Table */}
       {vehicle.variants.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-          <h2 className="font-heading text-2xl font-bold text-[#0B192C]">
-            Variant Comparison Table
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-2xl font-bold text-[#0B192C]">
+              Variant Comparison Table
+            </h2>
+            {fuelOptions.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleFuelSelect("All")}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    selectedFuel === "All"
+                      ? "bg-[#0B192C] text-white"
+                      : "border border-slate-300 bg-white text-[#0B192C]"
+                  }`}
+                >
+                  All ({vehicle.variants.length})
+                </button>
+                {fuelOptions.map((fuel) => (
+                  <button
+                    key={`table-${fuel}`}
+                    type="button"
+                    onClick={() => handleFuelSelect(fuel)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      selectedFuel === fuel
+                        ? "bg-[#E31837] text-white"
+                        : "border border-slate-300 bg-white text-[#0B192C]"
+                    }`}
+                  >
+                    {fuel}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead className="bg-[#0B192C] text-xs uppercase tracking-wider text-white">
                 <tr>
                   <th className="px-5 py-3.5">Variant</th>
+                  <th className="px-5 py-3.5">Fuel Type</th>
                   <th className="px-5 py-3.5">Powertrain</th>
                   <th className="px-5 py-3.5">Transmission</th>
                   <th className="px-5 py-3.5">Ex-Showroom Price</th>
@@ -371,21 +498,37 @@ export function VehicleDetailClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {vehicle.variants.map((v) => (
-                  <tr key={v.name} className="hover:bg-slate-50">
-                    <td className="px-5 py-4 font-heading font-bold text-[#0B192C]">
-                      {v.name}
-                    </td>
-                    <td className="px-5 py-4 text-slate-700">{v.powertrain}</td>
-                    <td className="px-5 py-4 text-slate-700">{v.transmission}</td>
-                    <td className="px-5 py-4 font-semibold text-[#E31837]">
-                      {v.priceDisplay}
-                    </td>
-                    <td className="px-5 py-4 text-xs text-slate-600">
-                      {v.highlights}
-                    </td>
-                  </tr>
-                ))}
+                {filteredVariants.map((v, idx) => {
+                  const vFuel = getVariantFuelType(v, vehicle.fuelTypes);
+                  return (
+                    <tr
+                      key={`${v.name}-${vFuel}-${idx}`}
+                      onClick={() => setSelectedVariantIdx(idx)}
+                      className={`cursor-pointer transition hover:bg-slate-50 ${
+                        idx === safeVariantIdx ? "bg-[#E31837]/5" : ""
+                      }`}
+                    >
+                      <td className="px-5 py-4 font-heading font-bold text-[#0B192C]">
+                        {v.name}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getFuelBadgeClass(vFuel)}`}
+                        >
+                          {vFuel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-slate-700">{v.powertrain}</td>
+                      <td className="px-5 py-4 text-slate-700">{v.transmission}</td>
+                      <td className="px-5 py-4 font-semibold text-[#E31837]">
+                        {v.priceDisplay}
+                      </td>
+                      <td className="px-5 py-4 text-xs text-slate-600">
+                        {v.highlights}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

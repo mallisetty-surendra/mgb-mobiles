@@ -2,6 +2,11 @@
 
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+  getFuelStartingVariant,
+  getVehicleFuelOptions,
+  normalizeFuelLabel,
+} from "@/lib/fuel";
 import type { Category, Offer, Vehicle } from "@/lib/types";
 import { formatINR } from "@/lib/validators";
 import { VehicleCard } from "./VehicleCard";
@@ -12,16 +17,20 @@ export function VehicleCatalogueClient({
   offers,
   initialCategory = "",
   initialQuery = "",
+  initialFuel = "All",
 }: {
   categories: Category[];
   vehicles: Vehicle[];
   offers: Offer[];
   initialCategory?: string;
   initialQuery?: string;
+  initialFuel?: string;
 }) {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [fuelFilter, setFuelFilter] = useState("All");
+  const [fuelFilter, setFuelFilter] = useState(
+    initialFuel && initialFuel !== "All" ? normalizeFuelLabel(initialFuel) : "All"
+  );
   const [transmissionFilter, setTransmissionFilter] = useState("All");
   const [maxPrice, setMaxPrice] = useState(3500000);
   const [sortBy, setSortBy] = useState<"popularity" | "price-asc" | "price-desc">(
@@ -29,9 +38,16 @@ export function VehicleCatalogueClient({
   );
 
   const allFuels = useMemo(() => {
-    const s = new Set<string>();
-    vehicles.forEach((v) => v.fuelTypes.forEach((f) => s.add(f)));
-    return ["All", ...Array.from(s)];
+    const preferredOrder = ["Petrol", "Diesel", "CNG", "Electric"];
+    const found = new Set<string>();
+    vehicles.forEach((v) =>
+      getVehicleFuelOptions(v).forEach((f) => found.add(f))
+    );
+    const ordered = preferredOrder.filter((f) => found.has(f));
+    for (const f of found) {
+      if (!ordered.includes(f)) ordered.push(f);
+    }
+    return ["All", ...ordered];
   }, [vehicles]);
 
   const allTransmissions = useMemo(() => {
@@ -40,10 +56,17 @@ export function VehicleCatalogueClient({
     return ["All", ...Array.from(s)];
   }, [vehicles]);
 
+  const categoryVehicles = useMemo(
+    () =>
+      selectedCategory
+        ? vehicles.filter((v) => v.categorySlug === selectedCategory)
+        : vehicles,
+    [vehicles, selectedCategory]
+  );
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = vehicles.filter((v) => {
-      if (selectedCategory && v.categorySlug !== selectedCategory) return false;
+    const list = categoryVehicles.filter((v) => {
       if (
         q &&
         !v.name.toLowerCase().includes(q) &&
@@ -52,25 +75,42 @@ export function VehicleCatalogueClient({
       ) {
         return false;
       }
-      if (fuelFilter !== "All" && !v.fuelTypes.includes(fuelFilter)) return false;
+      if (
+        fuelFilter !== "All" &&
+        !getVehicleFuelOptions(v).some(
+          (f) => f.toLowerCase() === fuelFilter.toLowerCase()
+        )
+      ) {
+        return false;
+      }
       if (
         transmissionFilter !== "All" &&
         !v.transmissions.includes(transmissionFilter)
       ) {
         return false;
       }
-      if (v.startingPrice > maxPrice) return false;
+      const effectivePrice =
+        fuelFilter !== "All"
+          ? (getFuelStartingVariant(v, fuelFilter)?.exShowroomPrice ??
+            v.startingPrice)
+          : v.startingPrice;
+      if (effectivePrice > maxPrice) return false;
       return true;
     });
 
+    const getSortPrice = (v: Vehicle) =>
+      fuelFilter !== "All"
+        ? (getFuelStartingVariant(v, fuelFilter)?.exShowroomPrice ??
+          v.startingPrice)
+        : v.startingPrice;
+
     return [...list].sort((a, b) => {
-      if (sortBy === "price-asc") return a.startingPrice - b.startingPrice;
-      if (sortBy === "price-desc") return b.startingPrice - a.startingPrice;
+      if (sortBy === "price-asc") return getSortPrice(a) - getSortPrice(b);
+      if (sortBy === "price-desc") return getSortPrice(b) - getSortPrice(a);
       return b.popularityScore - a.popularityScore;
     });
   }, [
-    vehicles,
-    selectedCategory,
+    categoryVehicles,
     searchQuery,
     fuelFilter,
     transmissionFilter,
@@ -116,6 +156,37 @@ export function VehicleCatalogueClient({
               }`}
             >
               {cat.name} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Fuel Type Quick Selector Pills (Petrol / Diesel / CNG / Electric) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Choose Fuel:
+        </span>
+        {allFuels.map((fuel) => {
+          const count =
+            fuel === "All"
+              ? categoryVehicles.length
+              : categoryVehicles.filter((v) =>
+                  getVehicleFuelOptions(v).some(
+                    (f) => f.toLowerCase() === fuel.toLowerCase()
+                  )
+                ).length;
+          return (
+            <button
+              key={fuel}
+              type="button"
+              onClick={() => setFuelFilter(fuel)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                fuelFilter === fuel
+                  ? "bg-[#0B192C] text-white"
+                  : "border border-slate-300 bg-white text-[#0B192C] hover:border-[#0B192C]"
+              }`}
+            >
+              {fuel === "All" ? "All Fuels" : fuel} ({count})
             </button>
           );
         })}
@@ -187,7 +258,7 @@ export function VehicleCatalogueClient({
             </div>
             <input
               type="range"
-              min={800000}
+              min={200000}
               max={3500000}
               step={100000}
               value={maxPrice}
@@ -250,6 +321,7 @@ export function VehicleCatalogueClient({
                 key={vehicle.id}
                 vehicle={vehicle}
                 activeOffer={matchingOffer}
+                selectedFuel={fuelFilter}
               />
             );
           })}

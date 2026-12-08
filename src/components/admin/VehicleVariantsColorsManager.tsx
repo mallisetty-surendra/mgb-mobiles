@@ -9,11 +9,17 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import {
+  getFuelBadgeClass,
+  getVariantFuelType,
+  STANDARD_FUEL_TYPES,
+} from "@/lib/fuel";
 import type { VehicleColor, VehicleVariant } from "@/lib/types";
 
 interface VehicleVariantsColorsManagerProps {
   variants: VehicleVariant[];
   colors: VehicleColor[];
+  vehicleFuelTypes?: string[];
   defaultPowertrain?: string;
   defaultTransmission?: string;
   onChange: (next: {
@@ -61,14 +67,17 @@ function normalizeHexForPicker(hex: string): string {
 export function VehicleVariantsColorsManager({
   variants,
   colors,
+  vehicleFuelTypes = [],
   defaultPowertrain = "",
   defaultTransmission = "",
   onChange,
 }: VehicleVariantsColorsManagerProps) {
   /* ---------------- Variants Helpers ---------------- */
-  function addVariant() {
+  function addVariant(fuelType?: string) {
+    const chosenFuel = fuelType || vehicleFuelTypes[0] || "Diesel";
     const nextVariant: VehicleVariant = {
       name: "",
+      fuelType: chosenFuel,
       powertrain: defaultPowertrain,
       transmission: defaultTransmission,
       exShowroomPrice: 0,
@@ -178,13 +187,25 @@ export function VehicleVariantsColorsManager({
               Add trim levels, powertrains, transmissions, and Ex-Showroom pricing.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={addVariant}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132946]"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Variant
-          </button>
+          <div className="flex flex-wrap gap-1.5">
+            {(["Petrol", "Diesel", "CNG", "Electric"] as const).map((fuel) => (
+              <button
+                key={`add-${fuel}`}
+                type="button"
+                onClick={() => addVariant(fuel)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#E31837] hover:text-[#E31837]"
+              >
+                <Plus className="h-3 w-3" /> {fuel}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => addVariant()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132946]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Variant
+            </button>
+          </div>
         </div>
 
         {variants.length === 0 ? (
@@ -193,7 +214,9 @@ export function VehicleVariantsColorsManager({
           </div>
         ) : (
           <div className="space-y-3">
-            {variants.map((variant, idx) => (
+            {variants.map((variant, idx) => {
+              const resolvedFuel = getVariantFuelType(variant, vehicleFuelTypes);
+              return (
               <div
                 key={`variant-${idx}`}
                 className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3"
@@ -205,6 +228,11 @@ export function VehicleVariantsColorsManager({
                     </span>
                     <span className="text-xs font-bold text-[#0B192C]">
                       {variant.name.trim() || "New Variant"}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getFuelBadgeClass(resolvedFuel)}`}
+                    >
+                      {resolvedFuel}
                     </span>
                     {variant.priceDisplay && (
                       <span className="rounded-full bg-[#E31837]/10 px-2 py-0.5 text-[11px] font-semibold text-[#E31837]">
@@ -254,7 +282,7 @@ export function VehicleVariantsColorsManager({
                   </div>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                       Variant Name *
@@ -265,9 +293,27 @@ export function VehicleVariantsColorsManager({
                       onChange={(e) =>
                         updateVariant(idx, { name: e.target.value })
                       }
-                      placeholder="e.g. Z8 L"
+                      placeholder="e.g. Z8 L Diesel"
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                     />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      Fuel Type *
+                    </label>
+                    <select
+                      value={resolvedFuel}
+                      onChange={(e) =>
+                        updateVariant(idx, { fuelType: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    >
+                      {STANDARD_FUEL_TYPES.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
@@ -327,7 +373,7 @@ export function VehicleVariantsColorsManager({
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                     />
                   </div>
-                  <div className="sm:col-span-2 lg:col-span-5">
+                  <div className="sm:col-span-2 lg:col-span-6">
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                       Key Highlights
                     </label>
@@ -342,7 +388,8 @@ export function VehicleVariantsColorsManager({
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getVehicleBySlug, getSiteSettings } from "@/lib/db";
+import { getSiteSettings, getVehicleBySlug } from "@/lib/db";
+import { getVariantFuelType } from "@/lib/fuel";
 
 export async function GET(
   _req: Request,
@@ -14,7 +15,7 @@ export async function GET(
   const variantsRows = vehicle.variants
     .map(
       (v) =>
-        `<tr><td><strong>${escapeHtml(v.name)}</strong></td><td>${escapeHtml(v.powertrain)}</td><td>${escapeHtml(v.transmission)}</td><td>${escapeHtml(v.priceDisplay)}</td><td>${escapeHtml(v.highlights)}</td></tr>`
+        `<tr><td><strong>${escapeHtml(v.name)}</strong></td><td>${escapeHtml(getVariantFuelType(v, vehicle.fuelTypes))}</td><td>${escapeHtml(v.powertrain)}</td><td>${escapeHtml(v.transmission)}</td><td>${escapeHtml(v.priceDisplay)}</td><td>${escapeHtml(v.highlights)}</td></tr>`
     )
     .join("");
 
@@ -63,7 +64,7 @@ export async function GET(
 
   <h3>Available Variants</h3>
   <table>
-    <thead><tr><th>Variant</th><th>Powertrain</th><th>Transmission</th><th>Ex-Showroom</th><th>Key Highlights</th></tr></thead>
+    <thead><tr><th>Variant</th><th>Fuel</th><th>Powertrain</th><th>Transmission</th><th>Ex-Showroom</th><th>Key Highlights</th></tr></thead>
     <tbody>${variantsRows}</tbody>
   </table>
 

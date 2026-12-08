@@ -7,6 +7,7 @@ export interface VehicleColor {
 
 export interface VehicleVariant {
   name: string;
+  fuelType?: string;
   powertrain: string;
   transmission: string;
   exShowroomPrice: number;
