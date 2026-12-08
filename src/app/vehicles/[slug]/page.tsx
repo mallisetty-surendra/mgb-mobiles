@@ -31,7 +31,7 @@ export async function generateMetadata({
 
   return buildPageMetadata({
     title: `${vehicle.name} Price in Anantapur | MGB Mobiles`,
-    description: `Explore ${vehicle.name} at MGB Mobiles Mahindra Anantapur. Check prices, variants, specifications, latest offers and book your test drive.`,
+    description: `Explore ${vehicle.name} at MGB Mobiles Mahindra Anantapur & Hindupur. Check prices, variants, specifications, colours, and request an on-road quote.`,
     path: `/vehicles/${vehicle.slug}`,
     image: vehicle.primaryImage,
     keywords: [

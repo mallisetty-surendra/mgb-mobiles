@@ -1,5 +1,6 @@
 import { Clock, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { SECONDARY_PHONE } from "@/lib/seo";
 import type { Category, DealershipLocation, SiteSettings } from "@/lib/types";
 
 export function SiteFooter({
@@ -120,12 +121,21 @@ export function SiteFooter({
               ))}
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#E31837]" />
-                <a
-                  href={`tel:${settings.primaryPhone.replace(/\s+/g, "")}`}
-                  className="font-medium text-white hover:text-[#E31837]"
-                >
-                  {settings.primaryPhone}
-                </a>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <a
+                    href={`tel:${settings.primaryPhone.replace(/\s+/g, "")}`}
+                    className="font-medium text-white hover:text-[#E31837]"
+                  >
+                    {settings.primaryPhone}
+                  </a>
+                  <span className="text-slate-600">/</span>
+                  <a
+                    href={`tel:${SECONDARY_PHONE.replace(/\s+/g, "")}`}
+                    className="font-medium text-white hover:text-[#E31837]"
+                  >
+                    {SECONDARY_PHONE}
+                  </a>
+                </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-[#E31837]" />

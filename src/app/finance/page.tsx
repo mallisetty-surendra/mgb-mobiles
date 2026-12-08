@@ -25,7 +25,7 @@ const FINANCE_FAQS = [
   {
     question: "Does MGB Mobiles Anantapur provide car loan and finance assistance?",
     answer:
-      "Yes, MGB Mobiles provides in-house vehicle finance assistance with leading banks and NBFCs for Mahindra SUVs, Electric SUVs, Commercial Vehicles, and Pickups.",
+      "Yes, MGB Mobiles provides in-house vehicle finance assistance with leading banks and NBFCs for Mahindra SUVs, Electric SUVs, Commercial Vehicles, and LMM vehicles.",
   },
   {
     question: "Are the EMI calculator figures final?",

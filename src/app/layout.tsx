@@ -14,6 +14,7 @@ import {
 } from "@/lib/db";
 import {
   buildAutoDealerJsonLd,
+  buildOrganizationJsonLd,
   buildWebsiteJsonLd,
   DEFAULT_OG_IMAGE,
   SITE_URL,
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
     template: "%s | MGB Mobiles – Mahindra Anantapur",
   },
   description:
-    "Looking for the best car showroom in Anantapur? Visit MGB Mobiles Mahindra to explore SUVs, electric cars, latest offers, finance options and enquire online.",
+    "Visit MGB Mobiles, Authorized Mahindra Showroom in Anantapur & Hindupur, to explore SUVs, Electric SUVs, Commercial Vehicles, LMM models, finance options and enquire online.",
   openGraph: {
     siteName: "MGB Mobiles – Mahindra Anantapur",
     locale: "en_IN",
@@ -70,7 +71,8 @@ export default function RootLayout({
       className={`${inter.variable} ${poppins.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-[#0B192C]">
-        <JsonLd data={buildAutoDealerJsonLd(settings, locations[0], testimonials)} />
+        <JsonLd data={buildOrganizationJsonLd(settings, locations)} />
+        <JsonLd data={buildAutoDealerJsonLd(settings, locations, testimonials)} />
         <JsonLd data={buildWebsiteJsonLd()} />
         <DealershipModalProvider
           categories={categories}

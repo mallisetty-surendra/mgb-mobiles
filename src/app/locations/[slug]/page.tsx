@@ -42,7 +42,7 @@ export async function generateMetadata({
     title:
       "MGB Mobiles Mahindra Showroom NH-44 Kakkalapalli, Anantapur | Directions & Contact",
     description:
-      "Visit MGB Mobiles authorized Mahindra showroom and service centre at NH-44 Highway, Kakkalapalli Village, Anantapur (515002). Explore SUVs, EVs, pickups, service & finance.",
+      "Visit MGB Mobiles authorized Mahindra showroom and service centre at NH-44 Highway, Kakkalapalli Village, Anantapur (515002). Explore SUVs, EVs, commercial & LMM vehicles, finance & OEM service.",
     path: `/locations/${PRIMARY_LOCATION_SLUG}`,
     keywords: [
       "MGB Mobiles Anantapur",
@@ -97,7 +97,7 @@ export default async function ShowroomLocationPage({
           <p className="mt-2 max-w-2xl text-sm text-slate-300">
             Serving Anantapur, Anantapuram (అనంతపురం), and surrounding Rayalaseema
             towns with Mahindra SUVs, Born-Electric SUVs, Commercial Vehicles,
-            Pickups, Finance, and Genuine OEM Service.
+            LMM, Finance, and Genuine OEM Service.
           </p>
         </div>
       </div>

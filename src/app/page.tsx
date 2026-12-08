@@ -40,7 +40,7 @@ import {
 export const metadata: Metadata = buildPageMetadata({
   title: "Mahindra Car Showroom in Anantapur | MGB Mobiles",
   description:
-    "Looking for the best car showroom in Anantapur? Visit MGB Mobiles Mahindra to explore SUVs, electric cars, latest offers, finance options and book a test drive.",
+    "Explore Mahindra SUVs, Electric SUVs, Commercial Vehicles & LMM models at MGB Mobiles Mahindra Anantapur (NH-44 Kakkalapalli) & Hindupur. Check variants, specs, finance & enquire online.",
   path: "/",
   keywords: CORE_SEO_KEYWORDS,
 });

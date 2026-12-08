@@ -15,6 +15,8 @@ export const DEFAULT_OG_IMAGE = "/images/banners/scorpio-n-hero-clean.png";
 
 export const PRIMARY_LOCATION_SLUG = "nh44-kakkalapalli-anantapur";
 
+export const SECONDARY_PHONE = "+91 7815961264";
+
 export const DEALERSHIP_GEO = {
   latitude: 14.6415,
   longitude: 77.5668,
@@ -112,28 +114,112 @@ export function buildPageMetadata({
   };
 }
 
+export function buildOrganizationJsonLd(
+  settings: SiteSettings,
+  locations: DealershipLocation[] = []
+) {
+  const phones = Array.from(
+    new Set([
+      settings.primaryPhone.replace(/\s+/g, ""),
+      SECONDARY_PHONE.replace(/\s+/g, ""),
+    ])
+  );
+  const primaryLoc = locations.find((l) => l.isPrimary) || locations[0];
+  const hindupurLoc = locations.find((l) =>
+    l.city.toLowerCase().includes("hindupur")
+  );
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
+    name: "MGB Mobiles – Mahindra",
+    legalName: "MGB Mobiles",
+    url: SITE_URL,
+    logo: absoluteUrl("/images/mgb-logo.jpg"),
+    description:
+      "Authorized Mahindra automobile dealership in Anantapur & Hindupur offering Mahindra SUVs, Electric SUVs, Commercial Vehicles, and Last Mile Mobility (LMM) vehicles, plus finance, exchange, and authorized service support.",
+    email: settings.email,
+    telephone: phones,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress:
+        primaryLoc?.address ||
+        "Sy. No. 241/2C, 242 & 243, Hyderabad–Bangalore Highway (NH-44), Bangalore Road, Kakkalapalli Village",
+      addressLocality: "Ananthapuramu",
+      addressRegion: "Andhra Pradesh",
+      postalCode: primaryLoc?.pincode || "515002",
+      addressCountry: "IN",
+    },
+    sameAs: locations.map((l) => l.directionsUrl).filter(Boolean),
+    contactPoint: phones.map((tel) => ({
+      "@type": "ContactPoint",
+      telephone: tel,
+      contactType: "customer service",
+      areaServed: ["Anantapur", "Hindupur", "Andhra Pradesh"],
+      availableLanguage: ["English", "Telugu", "Hindi"],
+    })),
+    ...(hindupurLoc
+      ? {
+          department: {
+            "@type": "AutoDealer",
+            name: hindupurLoc.name,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: hindupurLoc.address,
+              addressLocality: "Hindupur",
+              addressRegion: "Andhra Pradesh",
+              addressCountry: "IN",
+            },
+            telephone: phones,
+          },
+        }
+      : {}),
+  };
+}
+
 export function buildAutoDealerJsonLd(
   settings: SiteSettings,
-  location: DealershipLocation | undefined,
+  locationsOrPrimary: DealershipLocation | DealershipLocation[] | undefined,
   testimonials: Testimonial[] = []
 ) {
-  const address = location?.address ||
+  const locList = Array.isArray(locationsOrPrimary)
+    ? locationsOrPrimary
+    : locationsOrPrimary
+    ? [locationsOrPrimary]
+    : [];
+  const location = locList.find((l) => l.isPrimary) || locList[0];
+
+  const address =
+    location?.address ||
     "Sy. No. 241/2C, 242 & 243, Hyderabad–Bangalore Highway (NH-44), Bangalore Road, Kakkalapalli Village";
-  const city = location?.city || "Ananthapuramu, Andhra Pradesh";
   const pincode = location?.pincode || "515002";
-  const phone = (location?.phone || settings.primaryPhone).replace(/\s+/g, "");
+  const primaryPhone = (location?.phone || settings.primaryPhone).replace(
+    /\s+/g,
+    ""
+  );
+  const phones = Array.from(
+    new Set([primaryPhone, SECONDARY_PHONE.replace(/\s+/g, "")])
+  );
   const mapsUrl =
     location?.directionsUrl ||
     "https://www.google.com/maps/search/?api=1&query=MGB+Mobiles+Mahindra+Kakkalapalli+Anantapur+515002";
 
   return {
     "@context": "https://schema.org",
-    "@type": "AutoDealer",
+    "@type": ["AutoDealer", "LocalBusiness"],
     "@id": `${SITE_URL}/#autodealer`,
+    parentOrganization: {
+      "@id": `${SITE_URL}/#organization`,
+    },
     name: `${settings.dealershipName} – Authorized Mahindra Showroom & Service Centre`,
-    alternateName: ["MGB Mobiles Anantapur", "MGB Mobiles Mahindra NH-44"],
+    alternateName: [
+      "MGB Mobiles, Mahindra",
+      "MGB Mobiles Anantapur",
+      "MGB Mobiles Hindupur",
+    ],
     description:
-      "Authorized Mahindra car, SUV, electric SUV, commercial vehicle, and pickup showroom and service centre on NH-44 Highway, Kakkalapalli, Anantapur, Andhra Pradesh.",
+      "Authorized Mahindra car, SUV, electric SUV, commercial vehicle, and Last Mile Mobility (LMM) dealership in Anantapur & Hindupur, Andhra Pradesh.",
     url: SITE_URL,
     logo: absoluteUrl("/images/mgb-logo.jpg"),
     image: [
@@ -141,7 +227,7 @@ export function buildAutoDealerJsonLd(
       absoluteUrl("/images/banners/xev-9e-hero-clean.png"),
       absoluteUrl("/images/vehicles/be-6.jpg"),
     ],
-    telephone: phone,
+    telephone: phones,
     email: settings.email,
     brand: {
       "@type": "Brand",
@@ -163,7 +249,7 @@ export function buildAutoDealerJsonLd(
       longitude: DEALERSHIP_GEO.longitude,
     },
     hasMap: mapsUrl,
-    sameAs: [mapsUrl],
+    sameAs: locList.map((l) => l.directionsUrl).filter(Boolean),
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
@@ -204,13 +290,13 @@ export function buildAutoDealerJsonLd(
           })),
         }
       : {}),
-    contactPoint: {
+    contactPoint: phones.map((tel) => ({
       "@type": "ContactPoint",
-      telephone: phone,
+      telephone: tel,
       contactType: "sales and service",
       areaServed: "IN",
       availableLanguage: ["English", "Telugu", "Hindi"],
-    },
+    })),
   };
 }
 
@@ -263,6 +349,9 @@ export function buildVehicleJsonLd(vehicle: Vehicle) {
     url,
     image: images,
     sku: vehicle.slug,
+    mpn: vehicle.slug,
+    model: vehicle.name,
+    category: vehicle.categorySlug,
     brand: {
       "@type": "Brand",
       name: "Mahindra",

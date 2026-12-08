@@ -1,0 +1,90 @@
+# MGB Mobiles – Mahindra
+
+> Authorized Mahindra automobile dealership in Anantapur (Ananthapuramu / అనంతపురం) and Hindupur, Andhra Pradesh, India. Located on Bangalore Road (NH-44 Highway), Kakkalapalli Village, Ananthapuramu – 515002, offering new Mahindra SUVs, Born-Electric SUVs, Commercial Vehicles, and Last Mile Mobility (LMM) 3-wheelers and SCVs, along with EMI finance assistance, vehicle exchange support, and authorized servicing. Open Monday to Saturday, 9:30 AM – 6:30 PM. Contact: +91 7815961264, +91 6303804206.
+
+## Business Information
+
+- **Business Name**: MGB Mobiles, Mahindra
+- **Brand**: Mahindra
+- **Business Category**: Car Showroom, SUV Dealership, Electric Vehicle Dealership, Commercial Vehicle Dealership, Last Mile Mobility (LMM) Dealership & Authorized Service Centre
+- **Primary Showroom & Service Hub**: Sy. No. 241/2C, 242 & 243, Hyderabad–Bangalore Highway (NH-44), Bangalore Road, Kakkalapalli Village, Ananthapuramu, Andhra Pradesh – 515002, India
+- **Coordinates**: 14.6415° N, 77.5668° E
+- **Additional Branch**: MGB Mobiles – Hindupur Mahindra Dealership, Hindupur, Sri Sathya Sai District, Andhra Pradesh
+- **Phone Numbers**: +91 7815961264, +91 6303804206
+- **WhatsApp**: https://wa.me/916303804206
+- **Email**: sales@mgbmobiles.com
+- **Operating Hours**: Monday to Saturday, 9:30 AM – 6:30 PM (Closed Sundays and National Holidays)
+- **Areas Served**: Anantapur, Ananthapuramu (అనంతపురం), Kakkalapalli, Dharmavaram, Hindupur, Tadipatri, Guntakal, Kadiri, Penukonda, Kalyandurg, Rayadurg, Pamidi, Uravakonda, and Sri Sathya Sai District / Rayalaseema
+
+## Core Website Pages
+
+- [Home](https://mgbmobiles.com/): Overview of MGB Mobiles Mahindra showroom in Anantapur & Hindupur, hero showcase, vehicle categories, popular models, EMI calculator, showroom maps, and customer reviews.
+- [All Mahindra Vehicles](https://mgbmobiles.com/vehicles): Complete searchable and filterable vehicle catalogue (32 active models) across SUVs, Electric SUVs, Commercial Vehicles, and LMM.
+- [Mahindra SUVs](https://mgbmobiles.com/vehicles?category=suvs): Browse Mahindra SUVs including Scorpio N, Thar ROXX, XUV 3XO, Thar OG, Scorpio Classic, Bolero, Bolero Neo, XUV 7XO, and Bolero Neo Plus.
+- [Mahindra Electric SUVs](https://mgbmobiles.com/vehicles?category=electric-suvs): Explore Mahindra electric SUVs including BE 6, XEV 9e, XUV400, and XUV 3XO EV.
+- [Mahindra Commercial Vehicles](https://mgbmobiles.com/vehicles?category=commercial-vehicles): Commercial pickup and logistics lineup including Mahindra VEERO, Bolero MaXX Pik-Up HD, Bolero MaXX Pik-Up City, Bolero Camper, and Bolero Pik-Up.
+- [Mahindra LMM (Last Mile Mobility)](https://mgbmobiles.com/vehicles?category=lmm): Electric and ICE 3-wheelers and compact 4W SCVs including UDO, Treo, Treo Plus, Treo Yaari, e-Alfa Super, e-Alfa Plus, Alfa DX, Zor Grand, Treo Zor, e-Alfa Cargo, Alfa Plus, ZEO, Jeeto Strong, and Jeeto Plus.
+- [Finance & EMI Calculator](https://mgbmobiles.com/finance): Interactive monthly car loan EMI calculator and in-house auto finance enquiry support.
+- [About MGB Mobiles](https://mgbmobiles.com/about): Dealership history, vision, mission, showroom & service facilities, specialist teams, and verified customer reviews.
+- [Contact & Showrooms](https://mgbmobiles.com/contact): Anantapur NH-44 and Hindupur dealership maps, Google Maps directions, click-to-call numbers (+91 7815961264 / +91 6303804206), WhatsApp links, and online enquiry form.
+- [NH-44 Kakkalapalli Showroom Details](https://mgbmobiles.com/locations/nh44-kakkalapalli-anantapur): Detailed address, GPS coordinates, directions, showroom facilities, and Rayalaseema areas served.
+
+## Services & Customer Assistance
+
+- **New Mahindra Vehicle Sales**: Authorized sales consultation across SUVs, Electric SUVs, Commercial Vehicles, and Last Mile Mobility (LMM) models in Anantapur & Hindupur.
+- **Vehicle Enquiries & On-Road Quotations**: Online quote requests via `/contact` and model-specific enquiry forms on every `/vehicles/[slug]` page.
+- **Vehicle Finance & EMI Assistance**: Interactive monthly EMI planning at `/finance` with multi-bank and NBFC loan documentation support.
+- **Vehicle Exchange Support**: Pre-owned vehicle evaluation and exchange assistance at the dealership.
+- **Authorized Servicing & Genuine Spare Parts**: Authorized Mahindra service bays, diagnostic equipment, periodic maintenance, and 100% genuine Mahindra OEM spare parts at the NH-44 Kakkalapalli hub.
+
+## Complete Vehicle Catalogue
+
+### Mahindra SUVs (9 Models)
+
+- [Mahindra Scorpio N](https://mgbmobiles.com/vehicles/mahindra-scorpio-n): The Big Daddy of SUVs — Starting Ex-Showroom: ₹13.69 Lakh* | Petrol / Diesel | 6 / 7 Seater
+- [Mahindra Thar ROXX](https://mgbmobiles.com/vehicles/mahindra-thar-roxx): The SUV. 5-Door Lifestyle Legend. — Starting Ex-Showroom: ₹12.52 Lakh* | Petrol / Diesel | 5 Seater
+- [Mahindra XUV 3XO](https://mgbmobiles.com/vehicles/mahindra-xuv-3xo): Everything You Want and More — Starting Ex-Showroom: ₹7.79 Lakh* | Petrol / Diesel | 5 Seater
+- [Mahindra Thar OG](https://mgbmobiles.com/vehicles/mahindra-thar): Explore the Impossible — Starting Ex-Showroom: ₹10.32 Lakh* | Petrol / Diesel | 4 Seater
+- [Mahindra Scorpio Classic](https://mgbmobiles.com/vehicles/mahindra-scorpio-classic): Iconic Muscle. Authentic Legacy. — Starting Ex-Showroom: ₹13.43 Lakh* | Diesel | 7 / 9 Seater
+- [Mahindra Bolero](https://mgbmobiles.com/vehicles/mahindra-bolero): Built Like a Rock. Trusted Across India. — Starting Ex-Showroom: ₹8.57 Lakh* | Diesel | 7 Seater
+- [Mahindra Bolero Neo](https://mgbmobiles.com/vehicles/mahindra-bolero-neo): Toughness Meets Modern Urban Comfort — Starting Ex-Showroom: ₹9.06 Lakh* | Diesel | 7 Seater
+- [Mahindra XUV 7XO](https://mgbmobiles.com/vehicles/xuv-7xo): The Power of X is here. Power, that’s always ahead. — Starting Ex-Showroom: ₹13.99 Lakh* | Diesel / Petrol | 5 Seater
+- [Mahindra BOLERO NEO PLUS](https://mgbmobiles.com/vehicles/mahindra-bolero-neo-plus): Built Bold Now Built Bigger — Starting Ex-Showroom: ₹11.46 Lakh* | Diesel | 5 Seater
+
+### Mahindra Electric SUVs (4 Models)
+
+- [Mahindra BE 6](https://mgbmobiles.com/vehicles/mahindra-be-6): Unlimit Love. Born Electric Coupé SUV. — Starting Ex-Showroom: ₹18.90 Lakh* | Electric | 5 Seater
+- [Mahindra XEV 9e](https://mgbmobiles.com/vehicles/mahindra-xev-9e): Unlimit Luxury. Flagship Electric SUV Coupé. — Starting Ex-Showroom: ₹21.90 Lakh* | Electric | 5 Seater
+- [Mahindra XUV400](https://mgbmobiles.com/vehicles/mahindra-xuv400): Electrifying Performance. Amazing Range. — Starting Ex-Showroom: ₹17.49 Lakh* | Electric | 5 Seater
+- [Mahindra XUV 3XO EV](https://mgbmobiles.com/vehicles/mahindra-xuv-3xo-ev): 3X the Oomph, now electric — Starting Ex-Showroom: ₹13.89 Lakh* | Diesel | 5 Seater
+
+### Mahindra Commercial Vehicles (5 Models)
+
+- [Mahindra VEERO](https://mgbmobiles.com/vehicles/mahindra-veero): Tarakki Ka Naya Nazaara — Starting Ex-Showroom: ₹7.70 Lakh* | Diesel / CNG | D+2 Seater
+- [Mahindra Bolero Pik-Up](https://mgbmobiles.com/vehicles/mahindra-bolero-pik-up): India's No. 1 Commercial Pickup Workhorse — Starting Ex-Showroom: ₹9.56 Lakh* | Diesel | D+1 / D+2 Seater
+- [Mahindra Bolero MaXX Pik-Up HD](https://mgbmobiles.com/vehicles/mahindra-bolero-maxx-pik-up-hd): Heavy Duty Payload. Unmatched Earnings. — Starting Ex-Showroom: ₹9.40 Lakh* | Diesel / CNG | D+2 Seater
+- [Mahindra Bolero MaXX Pik-Up City](https://mgbmobiles.com/vehicles/mahindra-bolero-maxx-pik-up-city): Smart Urban Logistics. Maximum Mileage. — Starting Ex-Showroom: ₹8.19 Lakh* | Diesel / CNG | D+2 Seater
+- [Mahindra Bolero Camper](https://mgbmobiles.com/vehicles/mahindra-bolero-camper): Crew & Cargo. Ready for Any Terrain. — Starting Ex-Showroom: ₹9.22 Lakh* | Diesel | 5 Seater (D+4)
+
+### Mahindra Last Mile Mobility (LMM) (14 Models)
+
+- [Mahindra UDO](https://mgbmobiles.com/vehicles/mahindra-udo): India's First Autoplane Electric 3-Wheeler — Price on Request | Electric | D + 3 Seater
+- [Mahindra ZEO](https://mgbmobiles.com/vehicles/mahindra-zeo): 4-Wheeler Electric Small Commercial Mini Truck — Price on Request | Electric | Driver + 1
+- [Mahindra Treo Plus](https://mgbmobiles.com/vehicles/mahindra-treo-plus): Higher Range. Higher Savings. Everyday Passenger Mobility. — Price on Request | Electric | D + 3 Seater
+- [Mahindra Treo](https://mgbmobiles.com/vehicles/mahindra-treo): India's No. 1 Electric Auto — Price on Request | Electric | D + 3 Seater
+- [Mahindra Zor Grand](https://mgbmobiles.com/vehicles/mahindra-zor-grand): Heavy-Duty Electric 3-Wheeler Cargo Powerhouse — Price on Request | Electric | Driver Only
+- [Mahindra Jeeto Strong](https://mgbmobiles.com/vehicles/mahindra-jeeto-strong): Zyada Mileage. Zyada Payload. 4W Mini Truck. — Starting Ex-Showroom: ₹5.28 Lakh* | Diesel / CNG | Driver + 1
+- [Mahindra Treo Zor](https://mgbmobiles.com/vehicles/mahindra-treo-zor): Smart Electric 3W Cargo with 500 kg Payload — Price on Request | Electric | Driver Only
+- [Mahindra Jeeto Plus](https://mgbmobiles.com/vehicles/mahindra-jeeto-plus): Big on Mileage & Urban Cargo Earnings — Price on Request | Diesel / Petrol / CNG | Driver + 1
+- [Mahindra e-Alfa Super](https://mgbmobiles.com/vehicles/mahindra-e-alfa-super): High Performance E-Rickshaw for Last-Mile Transit — Starting Ex-Showroom: ₹1.61 Lakh* | Electric | D + 4 Seater
+- [Mahindra Treo Yaari](https://mgbmobiles.com/vehicles/mahindra-treo-yaari): Economical Lithium-Ion Electric E-Rickshaw — Price on Request | Electric | D + 4 Seater
+- [Mahindra Alfa Plus](https://mgbmobiles.com/vehicles/mahindra-alfa-plus): High-Mileage 3-Wheeler Cargo Loader (520 kg Payload) — Price on Request | Diesel / CNG | Driver Only
+- [Mahindra Alfa DX](https://mgbmobiles.com/vehicles/mahindra-alfa-dx): Proven Diesel & CNG Passenger 3-Wheeler — Price on Request | Diesel / CNG | D + 3 Seater
+- [Mahindra e-Alfa Cargo](https://mgbmobiles.com/vehicles/mahindra-e-alfa-cargo): Zero-Emission Electric Loader for Last-Mile Delivery — Price on Request | Electric | Driver Only
+- [Mahindra e-Alfa Plus](https://mgbmobiles.com/vehicles/mahindra-e-alfa-plus): Safer E-Rickshaw with Sturdy Metal Body — Price on Request | Electric | D + 4 Seater
+
+## Machine-Readable & Extended Documentation
+
+- [Extended Dealership & Vehicle Reference (llms-full.txt)](https://mgbmobiles.com/llms-full.txt): Detailed vehicle specifications, variant pricing, colour options, dealership locations, facilities, customer reviews, and FAQs.
+- [XML Sitemap](https://mgbmobiles.com/sitemap.xml): Complete index of public dealership and vehicle pages.
+- [Robots Policy](https://mgbmobiles.com/robots.txt): Search and AI crawler access rules.

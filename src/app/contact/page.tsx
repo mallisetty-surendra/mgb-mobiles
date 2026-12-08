@@ -9,13 +9,14 @@ import {
   buildBreadcrumbJsonLd,
   buildPageMetadata,
   PRIMARY_LOCATION_SLUG,
+  SECONDARY_PHONE,
 } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
   title:
     "Contact MGB Mobiles Mahindra Showroom Anantapur & Hindupur | Directions & Phone",
   description:
-    "Visit MGB Mobiles Authorized Mahindra Dealerships on NH-44 Highway, Kakkalapalli, Anantapur (515002) and Hindupur, Andhra Pradesh. Call +91 6303804206, get Google Maps directions, or enquire online.",
+    "Visit MGB Mobiles Authorized Mahindra Dealerships on NH-44 Highway, Kakkalapalli, Anantapur (515002) and Hindupur, Andhra Pradesh. Call +91 6303804206 or +91 7815961264, get Google Maps directions, or enquire online.",
   path: "/contact",
   keywords: [
     "Mahindra showroom near me",
@@ -53,7 +54,7 @@ export default function ContactPage() {
           <div className="mt-4 flex flex-wrap gap-6 text-sm text-slate-300">
             <span className="inline-flex items-center gap-2">
               <Phone className="h-4 w-4 text-[#E31837]" />
-              {settings.primaryPhone}
+              {settings.primaryPhone} / {SECONDARY_PHONE}
             </span>
             <span className="inline-flex items-center gap-2">
               <Mail className="h-4 w-4 text-[#E31837]" />
