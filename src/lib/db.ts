@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -10,6 +8,7 @@ import {
   SEED_TESTIMONIALS,
   SEED_VEHICLES,
 } from "./seed";
+import { resolveDbPath } from "./storage";
 import type {
   Category,
   DealershipLocation,
@@ -26,9 +25,6 @@ import type {
 } from "./types";
 import { slugify, todayISODate } from "./validators";
 
-const DB_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DB_DIR, "mgb-mobiles.db");
-
 let dbInstance: DatabaseSync | null = null;
 
 function parseJSON<T>(raw: unknown, fallback: T): T {
@@ -42,8 +38,8 @@ function parseJSON<T>(raw: unknown, fallback: T): T {
 
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
-  fs.mkdirSync(DB_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
+  const dbPath = resolveDbPath();
+  const db = new DatabaseSync(dbPath);
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
   initSchema(db);

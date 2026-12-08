@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const enquiry = createEnquiry({
+    const enquiryInput = {
       enquiryType,
       fullName,
       mobile: `+91 ${mobile}`,
@@ -41,25 +41,52 @@ export async function POST(req: Request) {
       downPayment: body.downPayment ? Number(body.downPayment) : null,
       city: String(body.city || "").trim(),
       message: String(body.message || "").trim(),
+    };
+
+    let enquiryId: number | string = Date.now();
+    let savedEnquiry: ReturnType<typeof createEnquiry> | null = null;
+    try {
+      savedEnquiry = createEnquiry(enquiryInput);
+      enquiryId = savedEnquiry.id;
+    } catch (dbErr) {
+      console.error("[api/enquiries] SQLite write failed:", dbErr);
+    }
+
+    const sheetResult = await appendLeadToGoogleSheet({
+      referenceId: `ENQ-${enquiryId}`,
+      leadType: `${enquiryInput.enquiryType} Enquiry`,
+      fullName: enquiryInput.fullName,
+      mobile: enquiryInput.mobile,
+      email: enquiryInput.email,
+      city: enquiryInput.city,
+      vehicleName: enquiryInput.vehicleName,
+      offerTitle: enquiryInput.offerTitle,
+      loanAmount: enquiryInput.loanAmount,
+      tenureMonths: enquiryInput.tenureMonths,
+      downPayment: enquiryInput.downPayment,
+      message: enquiryInput.message,
     });
 
-    await appendLeadToGoogleSheet({
-      referenceId: `ENQ-${enquiry.id}`,
-      leadType: `${enquiry.enquiryType} Enquiry`,
-      fullName: enquiry.fullName,
-      mobile: enquiry.mobile,
-      email: enquiry.email,
-      city: enquiry.city,
-      vehicleName: enquiry.vehicleName,
-      offerTitle: enquiry.offerTitle,
-      loanAmount: enquiry.loanAmount,
-      tenureMonths: enquiry.tenureMonths,
-      downPayment: enquiry.downPayment,
-      message: enquiry.message,
-    });
+    if (!savedEnquiry && !sheetResult.sent) {
+      return NextResponse.json(
+        { error: "Unable to submit enquiry." },
+        { status: 500 }
+      );
+    }
 
-    return NextResponse.json({ enquiry }, { status: 201 });
-  } catch {
+    return NextResponse.json(
+      {
+        enquiry: savedEnquiry || {
+          id: Number(enquiryId),
+          ...enquiryInput,
+          status: "New" as const,
+          createdAt: new Date().toISOString(),
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("[api/enquiries] POST failed:", err);
     return NextResponse.json(
       { error: "Unable to submit enquiry." },
       { status: 500 }

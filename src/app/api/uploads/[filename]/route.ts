@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { findUploadedFile } from "@/lib/storage";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
 const MIME_BY_EXT: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -16,8 +16,8 @@ export async function GET(
 ) {
   const { filename } = await context.params;
   const safeName = path.basename(filename);
-  const fullPath = path.join(UPLOAD_DIR, safeName);
-  if (!fs.existsSync(fullPath)) {
+  const fullPath = findUploadedFile(safeName);
+  if (!fullPath) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const ext = path.extname(safeName).toLowerCase();

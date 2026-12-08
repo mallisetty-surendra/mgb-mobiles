@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    "/**": ["./data/mgb-mobiles.db", "./data/uploads/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

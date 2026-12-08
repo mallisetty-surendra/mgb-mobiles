@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads");
+import { findUploadedFile, getWritableUploadDir } from "@/lib/storage";
 const ALLOWED_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -41,7 +40,8 @@ export async function POST(req: Request) {
       );
     }
 
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    const uploadDir = getWritableUploadDir();
+    fs.mkdirSync(uploadDir, { recursive: true });
     const uploadedUrls: string[] = [];
 
     for (const file of files) {
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
       const uniqueName = `${base}-${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 6)}.${ext}`;
-      const destPath = path.join(UPLOAD_DIR, uniqueName);
+      const destPath = path.join(uploadDir, uniqueName);
       const buffer = Buffer.from(await file.arrayBuffer());
       fs.writeFileSync(destPath, buffer);
       uploadedUrls.push(`/api/uploads/${uniqueName}`);
@@ -101,9 +101,13 @@ export async function DELETE(req: Request) {
   }
 
   const filename = path.basename(url);
-  const fullPath = path.join(UPLOAD_DIR, filename);
-  if (fs.existsSync(fullPath)) {
-    fs.unlinkSync(fullPath);
+  const fullPath = findUploadedFile(filename);
+  if (fullPath) {
+    try {
+      fs.unlinkSync(fullPath);
+    } catch {
+      // Ignore read-only bundled asset deletion errors on serverless hosts
+    }
   }
   return NextResponse.json({ ok: true });
 }

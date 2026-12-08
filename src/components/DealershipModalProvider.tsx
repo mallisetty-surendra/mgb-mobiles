@@ -9,7 +9,7 @@ import type {
   SiteSettings,
   Vehicle,
 } from "@/lib/types";
-import { isValidIndianMobile } from "@/lib/validators";
+import { ENQUIRY_CITIES, isValidIndianMobile } from "@/lib/validators";
 
 interface EnquiryModalOptions {
   enquiryType?: EnquiryType;
@@ -246,13 +246,17 @@ function EnquiryModal({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   City / Town
                 </label>
-                <input
-                  type="text"
+                <select
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Anantapur"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#E31837] focus:outline-none"
-                />
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#E31837] focus:outline-none"
+                >
+                  {ENQUIRY_CITIES.map((cityOption) => (
+                    <option key={cityOption} value={cityOption}>
+                      {cityOption}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

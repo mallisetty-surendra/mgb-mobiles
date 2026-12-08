@@ -57,6 +57,8 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+export const ENQUIRY_CITIES = ["Anantapur", "Hindupur", "Guntakal"] as const;
+
 export function todayISODate(): string {
   return new Date().toISOString().slice(0, 10);
 }
