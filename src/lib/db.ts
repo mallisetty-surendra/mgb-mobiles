@@ -1,6 +1,3 @@
-import { createClient, type Client } from "@libsql/client/web";
-import fs from "node:fs";
-import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -188,33 +185,8 @@ const SCHEMA_SQL = `
   );
 `;
 
-let tursoClient: Client | null = null;
 let localDb: DatabaseSync | null = null;
 let initPromise: Promise<void> | null = null;
-
-function getTursoUrl(): string {
-  const raw = (process.env.TURSO_DATABASE_URL || "").trim();
-  if (!raw) return "";
-  return raw.startsWith("libsql://") ? `https://${raw.slice("libsql://".length)}` : raw;
-}
-
-function isTursoEnabled(): boolean {
-  return Boolean(getTursoUrl());
-}
-
-export function getDbStorageMode(): "turso" | "vercel-tmp" | "local-sqlite" {
-  if (isTursoEnabled()) return "turso";
-  return process.env.VERCEL ? "vercel-tmp" : "local-sqlite";
-}
-
-function getTursoClient(): Client {
-  if (tursoClient) return tursoClient;
-  tursoClient = createClient({
-    url: getTursoUrl(),
-    authToken: (process.env.TURSO_AUTH_TOKEN || "").trim() || undefined,
-  });
-  return tursoClient;
-}
 
 function getLocalDb(): DatabaseSync {
   if (localDb) return localDb;
@@ -235,19 +207,11 @@ function parseJSON<T>(raw: unknown, fallback: T): T {
 
 async function dbAll(sql: string, args: InValue[] = []): Promise<Row[]> {
   await ensureInitialized();
-  if (isTursoEnabled()) {
-    const res = await getTursoClient().execute({ sql, args });
-    return res.rows as unknown as Row[];
-  }
   return getLocalDb().prepare(sql).all(...args) as Row[];
 }
 
 async function dbGet(sql: string, args: InValue[] = []): Promise<Row | undefined> {
   await ensureInitialized();
-  if (isTursoEnabled()) {
-    const res = await getTursoClient().execute({ sql, args });
-    return (res.rows[0] as unknown as Row) || undefined;
-  }
   return getLocalDb().prepare(sql).get(...args) as Row | undefined;
 }
 
@@ -256,10 +220,6 @@ async function dbRun(
   args: InValue[] = []
 ): Promise<{ lastInsertRowid: number }> {
   await ensureInitialized();
-  if (isTursoEnabled()) {
-    const res = await getTursoClient().execute({ sql, args });
-    return { lastInsertRowid: Number(res.lastInsertRowid ?? 0) };
-  }
   const res = getLocalDb().prepare(sql).run(...args);
   return { lastInsertRowid: Number(res.lastInsertRowid ?? 0) };
 }
@@ -268,14 +228,6 @@ async function dbBatch(
   statements: Array<{ sql: string; args: InValue[] }>
 ): Promise<void> {
   if (statements.length === 0) return;
-  if (isTursoEnabled()) {
-    const client = getTursoClient();
-    const chunkSize = 20;
-    for (let i = 0; i < statements.length; i += chunkSize) {
-      await client.batch(statements.slice(i, i + chunkSize), "write");
-    }
-    return;
-  }
   const db = getLocalDb();
   for (const st of statements) {
     db.prepare(st.sql).run(...st.args);
@@ -285,11 +237,7 @@ async function dbBatch(
 async function ensureInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
-      if (isTursoEnabled()) {
-        await getTursoClient().executeMultiple(SCHEMA_SQL);
-      } else {
-        getLocalDb().exec(SCHEMA_SQL);
-      }
+      getLocalDb().exec(SCHEMA_SQL);
       await seedIfEmpty();
     })().catch((err) => {
       initPromise = null;
@@ -300,207 +248,16 @@ async function ensureInitialized(): Promise<void> {
 }
 
 async function rawCount(table: string): Promise<number> {
-  const sql = `SELECT COUNT(*) as c FROM ${table}`;
-  if (isTursoEnabled()) {
-    const res = await getTursoClient().execute(sql);
-    return Number((res.rows[0] as unknown as { c: number })?.c ?? 0);
-  }
-  const row = getLocalDb().prepare(sql).get() as { c: number } | undefined;
+  const row = getLocalDb().prepare(`SELECT COUNT(*) as c FROM ${table}`).get() as
+    | { c: number }
+    | undefined;
   return Number(row?.c ?? 0);
-}
-
-/**
- * Copies initial records from the bundled SQLite file into Turso when empty so
- * live admin-edited vehicles, banners, locations, and settings carry over.
- */
-function buildSeedStatementsFromBundledDb():
-  | Array<{ sql: string; args: InValue[] }>
-  | null {
-  const bundledPath = path.join(process.cwd(), "data", "mgb-mobiles.db");
-  if (!fs.existsSync(bundledPath)) return null;
-
-  try {
-    const src = new DatabaseSync(bundledPath, { readOnly: true });
-    const stmts: Array<{ sql: string; args: InValue[] }> = [];
-
-    const settings = src.prepare("SELECT key, value, updated_at FROM site_settings").all() as Row[];
-    for (const s of settings) {
-      stmts.push({
-        sql: "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
-        args: [String(s.key), String(s.value), String(s.updated_at)],
-      });
-    }
-
-    const banners = src.prepare("SELECT * FROM hero_banners ORDER BY id ASC").all() as Row[];
-    for (const b of banners) {
-      stmts.push({
-        sql: `INSERT INTO hero_banners (
-          title, subtitle, vehicle_name, badge_text, image_url,
-          primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
-          sort_order, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(b.title),
-          String(b.subtitle),
-          String(b.vehicle_name),
-          String(b.badge_text),
-          String(b.image_url),
-          String(b.primary_cta_label),
-          String(b.primary_cta_href),
-          String(b.secondary_cta_label),
-          String(b.secondary_cta_href),
-          Number(b.sort_order),
-          Number(b.is_active),
-        ],
-      });
-    }
-
-    const cats = src.prepare("SELECT * FROM categories ORDER BY id ASC").all() as Row[];
-    for (const c of cats) {
-      stmts.push({
-        sql: `INSERT OR IGNORE INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(c.slug),
-          String(c.name),
-          String(c.tagline),
-          String(c.description),
-          String(c.image_url),
-          Number(c.sort_order),
-          Number(c.is_active),
-        ],
-      });
-    }
-
-    const vehs = src.prepare("SELECT * FROM vehicles ORDER BY id ASC").all() as Row[];
-    for (const v of vehs) {
-      stmts.push({
-        sql: `INSERT OR IGNORE INTO vehicles (
-          slug, name, category_slug, tagline, starting_price, price_display,
-          fuel_types, transmissions, seating_capacity, mileage_or_range,
-          engine_spec, power_spec, torque_spec, safety_note, primary_image,
-          exterior_images, interior_images, colors, variants,
-          safety_features, interior_features, tech_features, brochure_url,
-          labels, popularity_score, is_active, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(v.slug),
-          String(v.name),
-          String(v.category_slug),
-          String(v.tagline),
-          Number(v.starting_price),
-          String(v.price_display),
-          String(v.fuel_types),
-          String(v.transmissions),
-          String(v.seating_capacity),
-          String(v.mileage_or_range),
-          String(v.engine_spec),
-          String(v.power_spec),
-          String(v.torque_spec),
-          String(v.safety_note),
-          String(v.primary_image),
-          String(v.exterior_images),
-          String(v.interior_images),
-          String(v.colors),
-          String(v.variants),
-          String(v.safety_features),
-          String(v.interior_features),
-          String(v.tech_features),
-          String(v.brochure_url),
-          String(v.labels),
-          Number(v.popularity_score),
-          Number(v.is_active),
-          String(v.created_at),
-          String(v.updated_at),
-        ],
-      });
-    }
-
-    const offers = src.prepare("SELECT * FROM offers ORDER BY id ASC").all() as Row[];
-    for (const o of offers) {
-      stmts.push({
-        sql: `INSERT INTO offers (
-          title, offer_type, vehicle_slug, vehicle_name, image_url,
-          offer_amount, description, valid_until, terms, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(o.title),
-          String(o.offer_type),
-          String(o.vehicle_slug),
-          String(o.vehicle_name),
-          String(o.image_url),
-          String(o.offer_amount),
-          String(o.description),
-          String(o.valid_until),
-          String(o.terms),
-          Number(o.is_active),
-          String(o.created_at),
-        ],
-      });
-    }
-
-    const locs = src.prepare("SELECT * FROM locations ORDER BY id ASC").all() as Row[];
-    for (const l of locs) {
-      stmts.push({
-        sql: `INSERT INTO locations (
-          name, type, address, city, pincode, phone, whatsapp,
-          business_hours, map_embed_url, directions_url, is_primary, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(l.name),
-          String(l.type),
-          String(l.address),
-          String(l.city),
-          String(l.pincode),
-          String(l.phone),
-          String(l.whatsapp),
-          String(l.business_hours),
-          String(l.map_embed_url),
-          String(l.directions_url),
-          Number(l.is_primary),
-          Number(l.is_active),
-        ],
-      });
-    }
-
-    const tests = src.prepare("SELECT * FROM testimonials ORDER BY id ASC").all() as Row[];
-    for (const t of tests) {
-      stmts.push({
-        sql: `INSERT INTO testimonials (
-          customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          String(t.customer_name),
-          String(t.location),
-          String(t.vehicle_purchased),
-          String(t.review),
-          Number(t.rating),
-          Number(t.is_approved),
-          Number(t.is_active),
-          String(t.created_at),
-        ],
-      });
-    }
-
-    src.close();
-    return vehs.length > 0 ? stmts : null;
-  } catch {
-    return null;
-  }
 }
 
 async function seedIfEmpty(): Promise<void> {
   const vehCount = await rawCount("vehicles");
   const catCount = await rawCount("categories");
   if (vehCount > 0 && catCount > 0) return;
-
-  if (isTursoEnabled()) {
-    const bundledStmts = buildSeedStatementsFromBundledDb();
-    if (bundledStmts && bundledStmts.length > 0) {
-      await dbBatch(bundledStmts);
-      return;
-    }
-  }
 
   const now = new Date().toISOString();
   const stmts: Array<{ sql: string; args: InValue[] }> = [];

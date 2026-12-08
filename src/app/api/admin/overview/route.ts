@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
   getCategories,
-  getDbStorageMode,
   getEnquiries,
   getHeroBanners,
   getLocations,
@@ -42,7 +41,6 @@ export async function GET() {
     getEnquiries(),
   ]);
   return NextResponse.json({
-    storageMode: getDbStorageMode(),
     settings,
     banners,
     categories,

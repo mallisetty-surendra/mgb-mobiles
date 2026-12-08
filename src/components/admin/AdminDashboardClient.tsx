@@ -43,7 +43,6 @@ import {
 } from "./AdminLeadsPanels";
 
 interface OverviewData {
-  storageMode?: "turso" | "vercel-tmp" | "local-sqlite";
   settings: SiteSettings;
   banners: HeroBanner[];
   categories: Category[];
@@ -270,16 +269,7 @@ export function AdminDashboardClient() {
       </div>
 
       {/* KPI Summary Bar */}
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 space-y-4">
-        {data.storageMode === "vercel-tmp" && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-            <strong>Vercel Cloud Database Required:</strong>{" "}
-            <code>TURSO_DATABASE_URL</code> is not configured in Vercel Environment
-            Variables yet. Changes made here only affect this temporary serverless
-            instance and will not sync to the public website until Turso is connected
-            and redeployed.
-          </div>
-        )}
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-3">
           <KpiCard
             label="New Leads / Enquiries"
