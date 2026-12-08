@@ -17,16 +17,39 @@ export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const [
+    settings,
+    banners,
+    categories,
+    vehicles,
+    offers,
+    locations,
+    testimonials,
+    testDrives,
+    serviceBookings,
+    enquiries,
+  ] = await Promise.all([
+    getSiteSettings(),
+    getHeroBanners(true),
+    getCategories(true),
+    getVehicles(true),
+    getOffers(true),
+    getLocations(true),
+    getTestimonials(true),
+    getTestDriveBookings(),
+    getServiceBookings(),
+    getEnquiries(),
+  ]);
   return NextResponse.json({
-    settings: getSiteSettings(),
-    banners: getHeroBanners(true),
-    categories: getCategories(true),
-    vehicles: getVehicles(true),
-    offers: getOffers(true),
-    locations: getLocations(true),
-    testimonials: getTestimonials(true),
-    testDrives: getTestDriveBookings(),
-    serviceBookings: getServiceBookings(),
-    enquiries: getEnquiries(),
+    settings,
+    banners,
+    categories,
+    vehicles,
+    offers,
+    locations,
+    testimonials,
+    testDrives,
+    serviceBookings,
+    enquiries,
   });
 }

@@ -12,7 +12,7 @@ export async function generateMetadata({
   searchParams: Promise<{ category?: string }>;
 }): Promise<Metadata> {
   const { category = "" } = await searchParams;
-  const categories = getCategories(false);
+  const categories = await getCategories(false);
   const matched = categories.find((c) => c.slug === category);
 
   if (matched) {
@@ -51,9 +51,11 @@ export default async function VehiclesPage({
   searchParams: Promise<{ category?: string; q?: string }>;
 }) {
   const { category = "", q = "" } = await searchParams;
-  const categories = getCategories(false);
-  const vehicles = getVehicles(false);
-  const offers = getOffers(false);
+  const [categories, vehicles, offers] = await Promise.all([
+    getCategories(false),
+    getVehicles(false),
+    getOffers(false),
+  ]);
   const matchedCategory = categories.find((c) => c.slug === category);
 
   const breadcrumbs = [

@@ -54,16 +54,18 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = getSiteSettings();
-  const categories = getCategories(false);
-  const vehicles = getVehicles(false);
-  const locations = getLocations(false);
-  const testimonials = getTestimonials(false);
+  const [settings, categories, vehicles, locations, testimonials] = await Promise.all([
+    getSiteSettings(),
+    getCategories(false),
+    getVehicles(false),
+    getLocations(false),
+    getTestimonials(false),
+  ]);
 
   return (
     <html

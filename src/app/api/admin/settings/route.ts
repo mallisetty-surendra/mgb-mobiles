@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { updateSiteSettings } from "@/lib/db";
@@ -8,6 +9,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const body = (await req.json()) as SiteSettings;
-  const updated = updateSiteSettings(body);
+  const updated = await updateSiteSettings(body);
+  revalidatePath("/", "layout");
   return NextResponse.json({ settings: updated });
 }

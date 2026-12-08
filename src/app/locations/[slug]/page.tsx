@@ -64,13 +64,14 @@ export default async function ShowroomLocationPage({
     notFound();
   }
 
-  const locations = getLocations(false);
+  const [locations, settings, categories, testimonials] = await Promise.all([
+    getLocations(false),
+    getSiteSettings(),
+    getCategories(false),
+    getTestimonials(false),
+  ]);
   const location = locations[0];
   if (!location) notFound();
-
-  const settings = getSiteSettings();
-  const categories = getCategories(false);
-  const testimonials = getTestimonials(false);
 
   const breadcrumbs = [
     { name: "Home", path: "/" },

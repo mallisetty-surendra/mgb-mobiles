@@ -10,13 +10,23 @@ import {
 } from "@/lib/db";
 
 export async function GET() {
+  const [settings, banners, categories, vehicles, offers, locations, testimonials] =
+    await Promise.all([
+      getSiteSettings(),
+      getHeroBanners(false),
+      getCategories(false),
+      getVehicles(false),
+      getOffers(false),
+      getLocations(false),
+      getTestimonials(false),
+    ]);
   return NextResponse.json({
-    settings: getSiteSettings(),
-    banners: getHeroBanners(false),
-    categories: getCategories(false),
-    vehicles: getVehicles(false),
-    offers: getOffers(false),
-    locations: getLocations(false),
-    testimonials: getTestimonials(false),
+    settings,
+    banners,
+    categories,
+    vehicles,
+    offers,
+    locations,
+    testimonials,
   });
 }

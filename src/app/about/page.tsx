@@ -20,10 +20,12 @@ export const metadata: Metadata = buildPageMetadata({
 
 export const dynamic = "force-dynamic";
 
-export default function AboutPage() {
-  const settings = getSiteSettings();
-  const testimonials = getTestimonials(false);
-  const vehicles = getVehicles(false);
+export default async function AboutPage() {
+  const [settings, testimonials, vehicles] = await Promise.all([
+    getSiteSettings(),
+    getTestimonials(false),
+    getVehicles(false),
+  ]);
 
   return (
     <div className="bg-white">

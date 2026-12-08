@@ -30,10 +30,12 @@ export const metadata: Metadata = buildPageMetadata({
 
 export const dynamic = "force-dynamic";
 
-export default function ContactPage() {
-  const locations = getLocations(false);
-  const settings = getSiteSettings();
-  const vehicles = getVehicles(false);
+export default async function ContactPage() {
+  const [locations, settings, vehicles] = await Promise.all([
+    getLocations(false),
+    getSiteSettings(),
+    getVehicles(false),
+  ]);
 
   return (
     <div className="min-h-screen bg-[#F4F5F7]">

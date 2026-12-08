@@ -6,11 +6,11 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const vehicle = getVehicleBySlug(slug);
+  const vehicle = await getVehicleBySlug(slug);
   if (!vehicle) {
     return NextResponse.json({ error: "Vehicle not found" }, { status: 404 });
   }
-  const settings = getSiteSettings();
+  const settings = await getSiteSettings();
   const variantsRows = vehicle.variants
     .map(
       (v) =>

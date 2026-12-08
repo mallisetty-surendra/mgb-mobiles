@@ -8,7 +8,7 @@ export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ vehicles: getVehicles(true) });
+  return NextResponse.json({ vehicles: await getVehicles(true) });
 }
 
 export async function POST(req: Request) {
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const b = (await req.json()) as Record<string, unknown>;
-  const vehicle = saveVehicle({
+  const vehicle = await saveVehicle({
     slug: String(b.slug || ""),
     name: String(b.name || "").trim(),
     categorySlug: String(b.categorySlug || "suvs"),
@@ -56,7 +56,7 @@ export async function PUT(req: Request) {
   }
   const b = (await req.json()) as Record<string, unknown>;
   if (!b.id) return NextResponse.json({ error: "Missing vehicle id" }, { status: 400 });
-  const vehicle = saveVehicle({
+  const vehicle = await saveVehicle({
     id: Number(b.id),
     slug: String(b.slug || ""),
     name: String(b.name || "").trim(),
@@ -99,7 +99,7 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  deleteVehicle(id);
+  await deleteVehicle(id);
   revalidatePath("/", "layout");
   revalidatePath("/vehicles");
   revalidatePath("/sitemap.xml");

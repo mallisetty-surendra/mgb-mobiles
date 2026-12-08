@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { deleteLocation, saveLocation } from "@/lib/db";
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const b = (await req.json()) as Record<string, unknown>;
-  const location = saveLocation({
+  const location = await saveLocation({
     name: String(b.name || "").trim(),
     type: String(b.type || "Showroom & Service") as DealershipLocation["type"],
     address: String(b.address || ""),
@@ -22,6 +23,8 @@ export async function POST(req: Request) {
     isPrimary: Boolean(b.isPrimary),
     isActive: b.isActive === undefined ? true : Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
+  revalidatePath("/contact");
   return NextResponse.json({ location }, { status: 201 });
 }
 
@@ -31,7 +34,7 @@ export async function PUT(req: Request) {
   }
   const b = (await req.json()) as Record<string, unknown>;
   if (!b.id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  const location = saveLocation({
+  const location = await saveLocation({
     id: Number(b.id),
     name: String(b.name || "").trim(),
     type: String(b.type || "Showroom & Service") as DealershipLocation["type"],
@@ -46,6 +49,8 @@ export async function PUT(req: Request) {
     isPrimary: Boolean(b.isPrimary),
     isActive: Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
+  revalidatePath("/contact");
   return NextResponse.json({ location });
 }
 
@@ -56,6 +61,8 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  deleteLocation(id);
+  await deleteLocation(id);
+  revalidatePath("/", "layout");
+  revalidatePath("/contact");
   return NextResponse.json({ ok: true });
 }

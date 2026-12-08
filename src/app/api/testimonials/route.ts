@@ -3,7 +3,7 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { deleteTestimonial, getTestimonials, saveTestimonial } from "@/lib/db";
 
 export async function GET() {
-  return NextResponse.json({ testimonials: getTestimonials(false) });
+  return NextResponse.json({ testimonials: await getTestimonials(false) });
 }
 
 export async function POST(req: Request) {
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const saved = saveTestimonial({
+  const saved = await saveTestimonial({
     customerName,
     location,
     vehiclePurchased,
@@ -39,7 +39,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const body = (await req.json()) as Record<string, unknown>;
-  const saved = saveTestimonial({
+  const saved = await saveTestimonial({
     id: body.id ? Number(body.id) : undefined,
     customerName: String(body.customerName || "").trim(),
     location: String(body.location || "").trim(),
@@ -59,6 +59,6 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  deleteTestimonial(id);
+  await deleteTestimonial(id);
   return NextResponse.json({ ok: true });
 }

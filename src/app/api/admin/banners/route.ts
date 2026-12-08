@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { deleteHeroBanner, saveHeroBanner } from "@/lib/db";
@@ -7,7 +8,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const b = (await req.json()) as Record<string, unknown>;
-  const banner = saveHeroBanner({
+  const banner = await saveHeroBanner({
     title: String(b.title || "Your Journey Begins with MGB Mobiles"),
     subtitle: String(b.subtitle || ""),
     vehicleName: String(b.vehicleName || ""),
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     sortOrder: Number(b.sortOrder ?? 1),
     isActive: b.isActive === undefined ? true : Boolean(b.isActive),
   });
+  revalidatePath("/");
   return NextResponse.json({ banner }, { status: 201 });
 }
 
@@ -29,7 +31,7 @@ export async function PUT(req: Request) {
   }
   const b = (await req.json()) as Record<string, unknown>;
   if (!b.id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  const banner = saveHeroBanner({
+  const banner = await saveHeroBanner({
     id: Number(b.id),
     title: String(b.title || "Your Journey Begins with MGB Mobiles"),
     subtitle: String(b.subtitle || ""),
@@ -43,6 +45,7 @@ export async function PUT(req: Request) {
     sortOrder: Number(b.sortOrder ?? 1),
     isActive: Boolean(b.isActive),
   });
+  revalidatePath("/");
   return NextResponse.json({ banner });
 }
 
@@ -53,6 +56,7 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  deleteHeroBanner(id);
+  await deleteHeroBanner(id);
+  revalidatePath("/");
   return NextResponse.json({ ok: true });
 }

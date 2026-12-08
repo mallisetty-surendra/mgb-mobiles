@@ -59,10 +59,12 @@ export function getISTDateTime(date = new Date()): {
   return { submittedDate, submittedTime, submittedIso };
 }
 
-export function resolveGoogleSheetsWebhookUrl(overrideUrl?: string): string {
+export async function resolveGoogleSheetsWebhookUrl(
+  overrideUrl?: string
+): Promise<string> {
   const fromOverride = overrideUrl?.trim();
   if (fromOverride) return fromOverride;
-  const fromSettings = getSiteSettings().googleSheetsWebhookUrl?.trim();
+  const fromSettings = (await getSiteSettings()).googleSheetsWebhookUrl?.trim();
   if (fromSettings) return fromSettings;
   return process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim() || "";
 }
@@ -71,7 +73,7 @@ export async function appendLeadToGoogleSheet(
   lead: GoogleSheetLeadPayload,
   overrideUrl?: string
 ): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
-  const webhookUrl = resolveGoogleSheetsWebhookUrl(overrideUrl);
+  const webhookUrl = await resolveGoogleSheetsWebhookUrl(overrideUrl);
   if (!webhookUrl) {
     return { sent: false, skipped: true };
   }

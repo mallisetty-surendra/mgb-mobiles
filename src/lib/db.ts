@@ -1,3 +1,6 @@
+import { createClient, type Client } from "@libsql/client/web";
+import fs from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -25,7 +28,196 @@ import type {
 } from "./types";
 import { slugify, todayISODate } from "./validators";
 
-let dbInstance: DatabaseSync | null = null;
+type Row = Record<string, unknown>;
+type InValue = null | string | number | Uint8Array;
+
+const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS hero_banners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL,
+    vehicle_name TEXT NOT NULL,
+    badge_text TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    primary_cta_label TEXT NOT NULL,
+    primary_cta_href TEXT NOT NULL,
+    secondary_cta_label TEXT NOT NULL,
+    secondary_cta_href TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    description TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS vehicles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    category_slug TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    starting_price INTEGER NOT NULL DEFAULT 0,
+    price_display TEXT NOT NULL,
+    fuel_types TEXT NOT NULL DEFAULT '[]',
+    transmissions TEXT NOT NULL DEFAULT '[]',
+    seating_capacity TEXT NOT NULL DEFAULT '',
+    mileage_or_range TEXT NOT NULL DEFAULT '',
+    engine_spec TEXT NOT NULL DEFAULT '',
+    power_spec TEXT NOT NULL DEFAULT '',
+    torque_spec TEXT NOT NULL DEFAULT '',
+    safety_note TEXT NOT NULL DEFAULT '',
+    primary_image TEXT NOT NULL,
+    exterior_images TEXT NOT NULL DEFAULT '[]',
+    interior_images TEXT NOT NULL DEFAULT '[]',
+    colors TEXT NOT NULL DEFAULT '[]',
+    variants TEXT NOT NULL DEFAULT '[]',
+    safety_features TEXT NOT NULL DEFAULT '[]',
+    interior_features TEXT NOT NULL DEFAULT '[]',
+    tech_features TEXT NOT NULL DEFAULT '[]',
+    brochure_url TEXT NOT NULL DEFAULT '',
+    labels TEXT NOT NULL DEFAULT '[]',
+    popularity_score INTEGER NOT NULL DEFAULT 50,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    offer_type TEXT NOT NULL,
+    vehicle_slug TEXT NOT NULL DEFAULT '',
+    vehicle_name TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL,
+    offer_amount TEXT NOT NULL,
+    description TEXT NOT NULL,
+    valid_until TEXT NOT NULL,
+    terms TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    address TEXT NOT NULL,
+    city TEXT NOT NULL,
+    pincode TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    whatsapp TEXT NOT NULL,
+    business_hours TEXT NOT NULL,
+    map_embed_url TEXT NOT NULL,
+    directions_url TEXT NOT NULL,
+    is_primary INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS testimonials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_name TEXT NOT NULL,
+    location TEXT NOT NULL,
+    vehicle_purchased TEXT NOT NULL DEFAULT '',
+    review TEXT NOT NULL,
+    rating INTEGER NOT NULL DEFAULT 5,
+    is_approved INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS test_drive_bookings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL,
+    mobile TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    category_slug TEXT NOT NULL,
+    vehicle_name TEXT NOT NULL,
+    preferred_showroom TEXT NOT NULL,
+    preferred_date TEXT NOT NULL,
+    preferred_time TEXT NOT NULL,
+    city TEXT NOT NULL,
+    consent INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS service_bookings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_name TEXT NOT NULL,
+    mobile TEXT NOT NULL,
+    vehicle_model TEXT NOT NULL,
+    registration_number TEXT NOT NULL,
+    service_type TEXT NOT NULL,
+    preferred_centre TEXT NOT NULL,
+    preferred_date TEXT NOT NULL,
+    comments TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Pending',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS enquiries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    enquiry_type TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    mobile TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    vehicle_name TEXT NOT NULL DEFAULT '',
+    offer_title TEXT NOT NULL DEFAULT '',
+    loan_amount INTEGER,
+    tenure_months INTEGER,
+    down_payment INTEGER,
+    city TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'New',
+    created_at TEXT NOT NULL
+  );
+`;
+
+let tursoClient: Client | null = null;
+let localDb: DatabaseSync | null = null;
+let initPromise: Promise<void> | null = null;
+
+function getTursoUrl(): string {
+  const raw = (process.env.TURSO_DATABASE_URL || "").trim();
+  if (!raw) return "";
+  return raw.startsWith("libsql://") ? `https://${raw.slice("libsql://".length)}` : raw;
+}
+
+function isTursoEnabled(): boolean {
+  return Boolean(getTursoUrl());
+}
+
+function getTursoClient(): Client {
+  if (tursoClient) return tursoClient;
+  tursoClient = createClient({
+    url: getTursoUrl(),
+    authToken: (process.env.TURSO_AUTH_TOKEN || "").trim() || undefined,
+  });
+  return tursoClient;
+}
+
+function getLocalDb(): DatabaseSync {
+  if (localDb) return localDb;
+  localDb = new DatabaseSync(resolveDbPath());
+  localDb.exec("PRAGMA journal_mode = WAL;");
+  localDb.exec("PRAGMA foreign_keys = ON;");
+  return localDb;
+}
 
 function parseJSON<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
@@ -36,368 +228,446 @@ function parseJSON<T>(raw: unknown, fallback: T): T {
   }
 }
 
-export function getDb(): DatabaseSync {
-  if (dbInstance) return dbInstance;
-  const dbPath = resolveDbPath();
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec("PRAGMA foreign_keys = ON;");
-  initSchema(db);
-  seedIfEmpty(db);
-  dbInstance = db;
-  return db;
+async function dbAll(sql: string, args: InValue[] = []): Promise<Row[]> {
+  await ensureInitialized();
+  if (isTursoEnabled()) {
+    const res = await getTursoClient().execute({ sql, args });
+    return res.rows as unknown as Row[];
+  }
+  return getLocalDb().prepare(sql).all(...args) as Row[];
 }
 
-function initSchema(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS site_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS hero_banners (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      subtitle TEXT NOT NULL,
-      vehicle_name TEXT NOT NULL,
-      badge_text TEXT NOT NULL,
-      image_url TEXT NOT NULL,
-      primary_cta_label TEXT NOT NULL,
-      primary_cta_href TEXT NOT NULL,
-      secondary_cta_label TEXT NOT NULL,
-      secondary_cta_href TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS categories (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      name TEXT NOT NULL,
-      tagline TEXT NOT NULL,
-      description TEXT NOT NULL,
-      image_url TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS vehicles (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      name TEXT NOT NULL,
-      category_slug TEXT NOT NULL,
-      tagline TEXT NOT NULL,
-      starting_price INTEGER NOT NULL DEFAULT 0,
-      price_display TEXT NOT NULL,
-      fuel_types TEXT NOT NULL DEFAULT '[]',
-      transmissions TEXT NOT NULL DEFAULT '[]',
-      seating_capacity TEXT NOT NULL DEFAULT '',
-      mileage_or_range TEXT NOT NULL DEFAULT '',
-      engine_spec TEXT NOT NULL DEFAULT '',
-      power_spec TEXT NOT NULL DEFAULT '',
-      torque_spec TEXT NOT NULL DEFAULT '',
-      safety_note TEXT NOT NULL DEFAULT '',
-      primary_image TEXT NOT NULL,
-      exterior_images TEXT NOT NULL DEFAULT '[]',
-      interior_images TEXT NOT NULL DEFAULT '[]',
-      colors TEXT NOT NULL DEFAULT '[]',
-      variants TEXT NOT NULL DEFAULT '[]',
-      safety_features TEXT NOT NULL DEFAULT '[]',
-      interior_features TEXT NOT NULL DEFAULT '[]',
-      tech_features TEXT NOT NULL DEFAULT '[]',
-      brochure_url TEXT NOT NULL DEFAULT '',
-      labels TEXT NOT NULL DEFAULT '[]',
-      popularity_score INTEGER NOT NULL DEFAULT 50,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS offers (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      offer_type TEXT NOT NULL,
-      vehicle_slug TEXT NOT NULL DEFAULT '',
-      vehicle_name TEXT NOT NULL DEFAULT '',
-      image_url TEXT NOT NULL,
-      offer_amount TEXT NOT NULL,
-      description TEXT NOT NULL,
-      valid_until TEXT NOT NULL,
-      terms TEXT NOT NULL,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS locations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      address TEXT NOT NULL,
-      city TEXT NOT NULL,
-      pincode TEXT NOT NULL,
-      phone TEXT NOT NULL,
-      whatsapp TEXT NOT NULL,
-      business_hours TEXT NOT NULL,
-      map_embed_url TEXT NOT NULL,
-      directions_url TEXT NOT NULL,
-      is_primary INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS testimonials (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      customer_name TEXT NOT NULL,
-      location TEXT NOT NULL,
-      vehicle_purchased TEXT NOT NULL DEFAULT '',
-      review TEXT NOT NULL,
-      rating INTEGER NOT NULL DEFAULT 5,
-      is_approved INTEGER NOT NULL DEFAULT 1,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS test_drive_bookings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      full_name TEXT NOT NULL,
-      mobile TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      category_slug TEXT NOT NULL,
-      vehicle_name TEXT NOT NULL,
-      preferred_showroom TEXT NOT NULL,
-      preferred_date TEXT NOT NULL,
-      preferred_time TEXT NOT NULL,
-      city TEXT NOT NULL,
-      consent INTEGER NOT NULL DEFAULT 1,
-      status TEXT NOT NULL DEFAULT 'Pending',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS service_bookings (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      customer_name TEXT NOT NULL,
-      mobile TEXT NOT NULL,
-      vehicle_model TEXT NOT NULL,
-      registration_number TEXT NOT NULL,
-      service_type TEXT NOT NULL,
-      preferred_centre TEXT NOT NULL,
-      preferred_date TEXT NOT NULL,
-      comments TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'Pending',
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS enquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      enquiry_type TEXT NOT NULL,
-      full_name TEXT NOT NULL,
-      mobile TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      vehicle_name TEXT NOT NULL DEFAULT '',
-      offer_title TEXT NOT NULL DEFAULT '',
-      loan_amount INTEGER,
-      tenure_months INTEGER,
-      down_payment INTEGER,
-      city TEXT NOT NULL DEFAULT '',
-      message TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'New',
-      created_at TEXT NOT NULL
-    );
-  `);
+async function dbGet(sql: string, args: InValue[] = []): Promise<Row | undefined> {
+  await ensureInitialized();
+  if (isTursoEnabled()) {
+    const res = await getTursoClient().execute({ sql, args });
+    return (res.rows[0] as unknown as Row) || undefined;
+  }
+  return getLocalDb().prepare(sql).get(...args) as Row | undefined;
 }
 
-function seedIfEmpty(db: DatabaseSync) {
+async function dbRun(
+  sql: string,
+  args: InValue[] = []
+): Promise<{ lastInsertRowid: number }> {
+  await ensureInitialized();
+  if (isTursoEnabled()) {
+    const res = await getTursoClient().execute({ sql, args });
+    return { lastInsertRowid: Number(res.lastInsertRowid ?? 0) };
+  }
+  const res = getLocalDb().prepare(sql).run(...args);
+  return { lastInsertRowid: Number(res.lastInsertRowid ?? 0) };
+}
+
+async function dbBatch(
+  statements: Array<{ sql: string; args: InValue[] }>
+): Promise<void> {
+  if (statements.length === 0) return;
+  if (isTursoEnabled()) {
+    const client = getTursoClient();
+    const chunkSize = 20;
+    for (let i = 0; i < statements.length; i += chunkSize) {
+      await client.batch(statements.slice(i, i + chunkSize), "write");
+    }
+    return;
+  }
+  const db = getLocalDb();
+  for (const st of statements) {
+    db.prepare(st.sql).run(...st.args);
+  }
+}
+
+async function ensureInitialized(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      if (isTursoEnabled()) {
+        await getTursoClient().executeMultiple(SCHEMA_SQL);
+      } else {
+        getLocalDb().exec(SCHEMA_SQL);
+      }
+      await seedIfEmpty();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+async function rawCount(table: string): Promise<number> {
+  const sql = `SELECT COUNT(*) as c FROM ${table}`;
+  if (isTursoEnabled()) {
+    const res = await getTursoClient().execute(sql);
+    return Number((res.rows[0] as unknown as { c: number })?.c ?? 0);
+  }
+  const row = getLocalDb().prepare(sql).get() as { c: number } | undefined;
+  return Number(row?.c ?? 0);
+}
+
+/**
+ * Copies initial records from the bundled SQLite file into Turso when empty so
+ * live admin-edited vehicles, banners, locations, and settings carry over.
+ */
+function buildSeedStatementsFromBundledDb():
+  | Array<{ sql: string; args: InValue[] }>
+  | null {
+  const bundledPath = path.join(process.cwd(), "data", "mgb-mobiles.db");
+  if (!fs.existsSync(bundledPath)) return null;
+
+  try {
+    const src = new DatabaseSync(bundledPath, { readOnly: true });
+    const stmts: Array<{ sql: string; args: InValue[] }> = [];
+
+    const settings = src.prepare("SELECT key, value, updated_at FROM site_settings").all() as Row[];
+    for (const s of settings) {
+      stmts.push({
+        sql: "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
+        args: [String(s.key), String(s.value), String(s.updated_at)],
+      });
+    }
+
+    const banners = src.prepare("SELECT * FROM hero_banners ORDER BY id ASC").all() as Row[];
+    for (const b of banners) {
+      stmts.push({
+        sql: `INSERT INTO hero_banners (
+          title, subtitle, vehicle_name, badge_text, image_url,
+          primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
+          sort_order, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(b.title),
+          String(b.subtitle),
+          String(b.vehicle_name),
+          String(b.badge_text),
+          String(b.image_url),
+          String(b.primary_cta_label),
+          String(b.primary_cta_href),
+          String(b.secondary_cta_label),
+          String(b.secondary_cta_href),
+          Number(b.sort_order),
+          Number(b.is_active),
+        ],
+      });
+    }
+
+    const cats = src.prepare("SELECT * FROM categories ORDER BY id ASC").all() as Row[];
+    for (const c of cats) {
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(c.slug),
+          String(c.name),
+          String(c.tagline),
+          String(c.description),
+          String(c.image_url),
+          Number(c.sort_order),
+          Number(c.is_active),
+        ],
+      });
+    }
+
+    const vehs = src.prepare("SELECT * FROM vehicles ORDER BY id ASC").all() as Row[];
+    for (const v of vehs) {
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO vehicles (
+          slug, name, category_slug, tagline, starting_price, price_display,
+          fuel_types, transmissions, seating_capacity, mileage_or_range,
+          engine_spec, power_spec, torque_spec, safety_note, primary_image,
+          exterior_images, interior_images, colors, variants,
+          safety_features, interior_features, tech_features, brochure_url,
+          labels, popularity_score, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(v.slug),
+          String(v.name),
+          String(v.category_slug),
+          String(v.tagline),
+          Number(v.starting_price),
+          String(v.price_display),
+          String(v.fuel_types),
+          String(v.transmissions),
+          String(v.seating_capacity),
+          String(v.mileage_or_range),
+          String(v.engine_spec),
+          String(v.power_spec),
+          String(v.torque_spec),
+          String(v.safety_note),
+          String(v.primary_image),
+          String(v.exterior_images),
+          String(v.interior_images),
+          String(v.colors),
+          String(v.variants),
+          String(v.safety_features),
+          String(v.interior_features),
+          String(v.tech_features),
+          String(v.brochure_url),
+          String(v.labels),
+          Number(v.popularity_score),
+          Number(v.is_active),
+          String(v.created_at),
+          String(v.updated_at),
+        ],
+      });
+    }
+
+    const offers = src.prepare("SELECT * FROM offers ORDER BY id ASC").all() as Row[];
+    for (const o of offers) {
+      stmts.push({
+        sql: `INSERT INTO offers (
+          title, offer_type, vehicle_slug, vehicle_name, image_url,
+          offer_amount, description, valid_until, terms, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(o.title),
+          String(o.offer_type),
+          String(o.vehicle_slug),
+          String(o.vehicle_name),
+          String(o.image_url),
+          String(o.offer_amount),
+          String(o.description),
+          String(o.valid_until),
+          String(o.terms),
+          Number(o.is_active),
+          String(o.created_at),
+        ],
+      });
+    }
+
+    const locs = src.prepare("SELECT * FROM locations ORDER BY id ASC").all() as Row[];
+    for (const l of locs) {
+      stmts.push({
+        sql: `INSERT INTO locations (
+          name, type, address, city, pincode, phone, whatsapp,
+          business_hours, map_embed_url, directions_url, is_primary, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(l.name),
+          String(l.type),
+          String(l.address),
+          String(l.city),
+          String(l.pincode),
+          String(l.phone),
+          String(l.whatsapp),
+          String(l.business_hours),
+          String(l.map_embed_url),
+          String(l.directions_url),
+          Number(l.is_primary),
+          Number(l.is_active),
+        ],
+      });
+    }
+
+    const tests = src.prepare("SELECT * FROM testimonials ORDER BY id ASC").all() as Row[];
+    for (const t of tests) {
+      stmts.push({
+        sql: `INSERT INTO testimonials (
+          customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          String(t.customer_name),
+          String(t.location),
+          String(t.vehicle_purchased),
+          String(t.review),
+          Number(t.rating),
+          Number(t.is_approved),
+          Number(t.is_active),
+          String(t.created_at),
+        ],
+      });
+    }
+
+    src.close();
+    return vehs.length > 0 ? stmts : null;
+  } catch {
+    return null;
+  }
+}
+
+async function seedIfEmpty(): Promise<void> {
+  const vehCount = await rawCount("vehicles");
+  const catCount = await rawCount("categories");
+  if (vehCount > 0 && catCount > 0) return;
+
+  if (isTursoEnabled()) {
+    const bundledStmts = buildSeedStatementsFromBundledDb();
+    if (bundledStmts && bundledStmts.length > 0) {
+      await dbBatch(bundledStmts);
+      return;
+    }
+  }
+
   const now = new Date().toISOString();
+  const stmts: Array<{ sql: string; args: InValue[] }> = [];
 
-  const settingsCount = (
-    db.prepare("SELECT COUNT(*) as c FROM site_settings").get() as { c: number }
-  ).c;
-  if (settingsCount === 0) {
-    db.prepare(
-      "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)"
-    ).run("main", JSON.stringify(DEFAULT_SITE_SETTINGS), now);
+  if ((await rawCount("site_settings")) === 0) {
+    stmts.push({
+      sql: "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
+      args: ["main", JSON.stringify(DEFAULT_SITE_SETTINGS), now],
+    });
   }
 
-  const bannerCount = (
-    db.prepare("SELECT COUNT(*) as c FROM hero_banners").get() as { c: number }
-  ).c;
-  if (bannerCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO hero_banners (
-        title, subtitle, vehicle_name, badge_text, image_url,
-        primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
-        sort_order, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+  if ((await rawCount("hero_banners")) === 0) {
     for (const b of SEED_HERO_BANNERS) {
-      stmt.run(
-        b.title,
-        b.subtitle,
-        b.vehicleName,
-        b.badgeText,
-        b.imageUrl,
-        b.primaryCtaLabel,
-        b.primaryCtaHref,
-        b.secondaryCtaLabel,
-        b.secondaryCtaHref,
-        b.sortOrder,
-        b.isActive ? 1 : 0
-      );
+      stmts.push({
+        sql: `INSERT INTO hero_banners (
+          title, subtitle, vehicle_name, badge_text, image_url,
+          primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
+          sort_order, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          b.title,
+          b.subtitle,
+          b.vehicleName,
+          b.badgeText,
+          b.imageUrl,
+          b.primaryCtaLabel,
+          b.primaryCtaHref,
+          b.secondaryCtaLabel,
+          b.secondaryCtaHref,
+          b.sortOrder,
+          b.isActive ? 1 : 0,
+        ],
+      });
     }
   }
 
-  const catCount = (
-    db.prepare("SELECT COUNT(*) as c FROM categories").get() as { c: number }
-  ).c;
   if (catCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
     for (const c of SEED_CATEGORIES) {
-      stmt.run(
-        c.slug,
-        c.name,
-        c.tagline,
-        c.description,
-        c.imageUrl,
-        c.sortOrder,
-        c.isActive ? 1 : 0
-      );
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          c.slug,
+          c.name,
+          c.tagline,
+          c.description,
+          c.imageUrl,
+          c.sortOrder,
+          c.isActive ? 1 : 0,
+        ],
+      });
     }
   }
 
-  const vehCount = (
-    db.prepare("SELECT COUNT(*) as c FROM vehicles").get() as { c: number }
-  ).c;
   if (vehCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO vehicles (
-        slug, name, category_slug, tagline, starting_price, price_display,
-        fuel_types, transmissions, seating_capacity, mileage_or_range,
-        engine_spec, power_spec, torque_spec, safety_note, primary_image,
-        exterior_images, interior_images, colors, variants,
-        safety_features, interior_features, tech_features, brochure_url,
-        labels, popularity_score, is_active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
     for (const v of SEED_VEHICLES) {
-      stmt.run(
-        v.slug,
-        v.name,
-        v.categorySlug,
-        v.tagline,
-        v.startingPrice,
-        v.priceDisplay,
-        JSON.stringify(v.fuelTypes),
-        JSON.stringify(v.transmissions),
-        v.seatingCapacity,
-        v.mileageOrRange,
-        v.engineSpec,
-        v.powerSpec,
-        v.torqueSpec,
-        v.safetyNote,
-        v.primaryImage,
-        JSON.stringify(v.exteriorImages),
-        JSON.stringify(v.interiorImages),
-        JSON.stringify(v.colors),
-        JSON.stringify(v.variants),
-        JSON.stringify(v.safetyFeatures),
-        JSON.stringify(v.interiorFeatures),
-        JSON.stringify(v.techFeatures),
-        v.brochureUrl,
-        JSON.stringify(v.labels),
-        v.popularityScore,
-        v.isActive ? 1 : 0,
-        now,
-        now
-      );
+      stmts.push({
+        sql: `INSERT OR IGNORE INTO vehicles (
+          slug, name, category_slug, tagline, starting_price, price_display,
+          fuel_types, transmissions, seating_capacity, mileage_or_range,
+          engine_spec, power_spec, torque_spec, safety_note, primary_image,
+          exterior_images, interior_images, colors, variants,
+          safety_features, interior_features, tech_features, brochure_url,
+          labels, popularity_score, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          v.slug,
+          v.name,
+          v.categorySlug,
+          v.tagline,
+          v.startingPrice,
+          v.priceDisplay,
+          JSON.stringify(v.fuelTypes),
+          JSON.stringify(v.transmissions),
+          v.seatingCapacity,
+          v.mileageOrRange,
+          v.engineSpec,
+          v.powerSpec,
+          v.torqueSpec,
+          v.safetyNote,
+          v.primaryImage,
+          JSON.stringify(v.exteriorImages),
+          JSON.stringify(v.interiorImages),
+          JSON.stringify(v.colors),
+          JSON.stringify(v.variants),
+          JSON.stringify(v.safetyFeatures),
+          JSON.stringify(v.interiorFeatures),
+          JSON.stringify(v.techFeatures),
+          v.brochureUrl,
+          JSON.stringify(v.labels),
+          v.popularityScore,
+          v.isActive ? 1 : 0,
+          now,
+          now,
+        ],
+      });
     }
   }
 
-  const offerCount = (
-    db.prepare("SELECT COUNT(*) as c FROM offers").get() as { c: number }
-  ).c;
-  if (offerCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO offers (
-        title, offer_type, vehicle_slug, vehicle_name, image_url,
-        offer_amount, description, valid_until, terms, is_active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+  if ((await rawCount("offers")) === 0) {
     for (const o of SEED_OFFERS) {
-      stmt.run(
-        o.title,
-        o.offerType,
-        o.vehicleSlug,
-        o.vehicleName,
-        o.imageUrl,
-        o.offerAmount,
-        o.description,
-        o.validUntil,
-        o.terms,
-        o.isActive ? 1 : 0,
-        now
-      );
+      stmts.push({
+        sql: `INSERT INTO offers (
+          title, offer_type, vehicle_slug, vehicle_name, image_url,
+          offer_amount, description, valid_until, terms, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          o.title,
+          o.offerType,
+          o.vehicleSlug,
+          o.vehicleName,
+          o.imageUrl,
+          o.offerAmount,
+          o.description,
+          o.validUntil,
+          o.terms,
+          o.isActive ? 1 : 0,
+          now,
+        ],
+      });
     }
   }
 
-  const locCount = (
-    db.prepare("SELECT COUNT(*) as c FROM locations").get() as { c: number }
-  ).c;
-  if (locCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO locations (
-        name, type, address, city, pincode, phone, whatsapp,
-        business_hours, map_embed_url, directions_url, is_primary, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+  if ((await rawCount("locations")) === 0) {
     for (const l of SEED_LOCATIONS) {
-      stmt.run(
-        l.name,
-        l.type,
-        l.address,
-        l.city,
-        l.pincode,
-        l.phone,
-        l.whatsapp,
-        l.businessHours,
-        l.mapEmbedUrl,
-        l.directionsUrl,
-        l.isPrimary ? 1 : 0,
-        l.isActive ? 1 : 0
-      );
+      stmts.push({
+        sql: `INSERT INTO locations (
+          name, type, address, city, pincode, phone, whatsapp,
+          business_hours, map_embed_url, directions_url, is_primary, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          l.name,
+          l.type,
+          l.address,
+          l.city,
+          l.pincode,
+          l.phone,
+          l.whatsapp,
+          l.businessHours,
+          l.mapEmbedUrl,
+          l.directionsUrl,
+          l.isPrimary ? 1 : 0,
+          l.isActive ? 1 : 0,
+        ],
+      });
     }
   }
 
-  const testCount = (
-    db.prepare("SELECT COUNT(*) as c FROM testimonials").get() as { c: number }
-  ).c;
-  if (testCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO testimonials (
-        customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+  if ((await rawCount("testimonials")) === 0) {
     for (const t of SEED_TESTIMONIALS) {
-      stmt.run(
-        t.customerName,
-        t.location,
-        t.vehiclePurchased,
-        t.review,
-        t.rating,
-        t.isApproved ? 1 : 0,
-        t.isActive ? 1 : 0,
-        now
-      );
+      stmts.push({
+        sql: `INSERT INTO testimonials (
+          customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          t.customerName,
+          t.location,
+          t.vehiclePurchased,
+          t.review,
+          t.rating,
+          t.isApproved ? 1 : 0,
+          t.isActive ? 1 : 0,
+          now,
+        ],
+      });
     }
   }
+
+  await dbBatch(stmts);
 }
 
 // --- Mappers ---
-
-type Row = Record<string, unknown>;
 
 function mapHeroBanner(row: Row): HeroBanner {
   return {
@@ -412,7 +682,7 @@ function mapHeroBanner(row: Row): HeroBanner {
     secondaryCtaLabel: String(row.secondary_cta_label),
     secondaryCtaHref: String(row.secondary_cta_href),
     sortOrder: Number(row.sort_order),
-    isActive: Boolean(row.is_active),
+    isActive: Boolean(Number(row.is_active)),
   };
 }
 
@@ -425,7 +695,7 @@ function mapCategory(row: Row): Category {
     description: String(row.description),
     imageUrl: String(row.image_url),
     sortOrder: Number(row.sort_order),
-    isActive: Boolean(row.is_active),
+    isActive: Boolean(Number(row.is_active)),
   };
 }
 
@@ -457,7 +727,7 @@ function mapVehicle(row: Row): Vehicle {
     brochureUrl: String(row.brochure_url),
     labels: parseJSON<VehicleLabel[]>(row.labels, []),
     popularityScore: Number(row.popularity_score),
-    isActive: Boolean(row.is_active),
+    isActive: Boolean(Number(row.is_active)),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -475,7 +745,7 @@ function mapOffer(row: Row): Offer {
     description: String(row.description),
     validUntil: String(row.valid_until),
     terms: String(row.terms),
-    isActive: Boolean(row.is_active),
+    isActive: Boolean(Number(row.is_active)),
     createdAt: String(row.created_at),
   };
 }
@@ -493,8 +763,8 @@ function mapLocation(row: Row): DealershipLocation {
     businessHours: String(row.business_hours),
     mapEmbedUrl: String(row.map_embed_url),
     directionsUrl: String(row.directions_url),
-    isPrimary: Boolean(row.is_primary),
-    isActive: Boolean(row.is_active),
+    isPrimary: Boolean(Number(row.is_primary)),
+    isActive: Boolean(Number(row.is_active)),
   };
 }
 
@@ -506,8 +776,8 @@ function mapTestimonial(row: Row): Testimonial {
     vehiclePurchased: String(row.vehicle_purchased),
     review: String(row.review),
     rating: Number(row.rating),
-    isApproved: Boolean(row.is_approved),
-    isActive: Boolean(row.is_active),
+    isApproved: Boolean(Number(row.is_approved)),
+    isActive: Boolean(Number(row.is_active)),
     createdAt: String(row.created_at),
   };
 }
@@ -524,7 +794,7 @@ function mapTestDrive(row: Row): TestDriveBooking {
     preferredDate: String(row.preferred_date),
     preferredTime: String(row.preferred_time),
     city: String(row.city),
-    consent: Boolean(row.consent),
+    consent: Boolean(Number(row.consent)),
     status: String(row.status) as TestDriveBooking["status"],
     notes: String(row.notes),
     createdAt: String(row.created_at),
@@ -568,42 +838,63 @@ function mapEnquiry(row: Row): Enquiry {
 
 // --- Queries & Mutations ---
 
-export function getSiteSettings(): SiteSettings {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT value FROM site_settings WHERE key = 'main'")
-    .get() as { value: string } | undefined;
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const row = await dbGet("SELECT value FROM site_settings WHERE key = 'main'");
   return row ? { ...DEFAULT_SITE_SETTINGS, ...parseJSON(row.value, {}) } : DEFAULT_SITE_SETTINGS;
 }
 
-export function updateSiteSettings(settings: SiteSettings): SiteSettings {
-  const db = getDb();
+export async function updateSiteSettings(settings: SiteSettings): Promise<SiteSettings> {
   const now = new Date().toISOString();
-  db.prepare(
+  await dbRun(
     `INSERT INTO site_settings (key, value, updated_at) VALUES ('main', ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  ).run(JSON.stringify(settings), now);
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    [JSON.stringify(settings), now]
+  );
   return getSiteSettings();
 }
 
-export function getHeroBanners(includeInactive = false): HeroBanner[] {
-  const db = getDb();
+export async function getHeroBanners(includeInactive = false): Promise<HeroBanner[]> {
   const sql = includeInactive
     ? "SELECT * FROM hero_banners ORDER BY sort_order ASC, id ASC"
     : "SELECT * FROM hero_banners WHERE is_active = 1 ORDER BY sort_order ASC, id ASC";
-  return (db.prepare(sql).all() as Row[]).map(mapHeroBanner);
+  return (await dbAll(sql)).map(mapHeroBanner);
 }
 
-export function saveHeroBanner(banner: Omit<HeroBanner, "id"> & { id?: number }): HeroBanner {
-  const db = getDb();
+export async function saveHeroBanner(
+  banner: Omit<HeroBanner, "id"> & { id?: number }
+): Promise<HeroBanner> {
   if (banner.id) {
-    db.prepare(`
-      UPDATE hero_banners SET
+    await dbRun(
+      `UPDATE hero_banners SET
         title = ?, subtitle = ?, vehicle_name = ?, badge_text = ?, image_url = ?,
         primary_cta_label = ?, primary_cta_href = ?, secondary_cta_label = ?, secondary_cta_href = ?,
         sort_order = ?, is_active = ?
-      WHERE id = ?
-    `).run(
+      WHERE id = ?`,
+      [
+        banner.title,
+        banner.subtitle,
+        banner.vehicleName,
+        banner.badgeText,
+        banner.imageUrl,
+        banner.primaryCtaLabel,
+        banner.primaryCtaHref,
+        banner.secondaryCtaLabel,
+        banner.secondaryCtaHref,
+        banner.sortOrder,
+        banner.isActive ? 1 : 0,
+        banner.id,
+      ]
+    );
+    const row = await dbGet("SELECT * FROM hero_banners WHERE id = ?", [banner.id]);
+    return mapHeroBanner(row!);
+  }
+  const res = await dbRun(
+    `INSERT INTO hero_banners (
+      title, subtitle, vehicle_name, badge_text, image_url,
+      primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
+      sort_order, is_active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       banner.title,
       banner.subtitle,
       banner.vehicleName,
@@ -615,150 +906,123 @@ export function saveHeroBanner(banner: Omit<HeroBanner, "id"> & { id?: number })
       banner.secondaryCtaHref,
       banner.sortOrder,
       banner.isActive ? 1 : 0,
-      banner.id
-    );
-    return mapHeroBanner(
-      db.prepare("SELECT * FROM hero_banners WHERE id = ?").get(banner.id) as Row
-    );
-  }
-  const res = db
-    .prepare(`
-      INSERT INTO hero_banners (
-        title, subtitle, vehicle_name, badge_text, image_url,
-        primary_cta_label, primary_cta_href, secondary_cta_label, secondary_cta_href,
-        sort_order, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
-      banner.title,
-      banner.subtitle,
-      banner.vehicleName,
-      banner.badgeText,
-      banner.imageUrl,
-      banner.primaryCtaLabel,
-      banner.primaryCtaHref,
-      banner.secondaryCtaLabel,
-      banner.secondaryCtaHref,
-      banner.sortOrder,
-      banner.isActive ? 1 : 0
-    );
-  return mapHeroBanner(
-    db.prepare("SELECT * FROM hero_banners WHERE id = ?").get(res.lastInsertRowid) as Row
+    ]
   );
+  const row = await dbGet("SELECT * FROM hero_banners WHERE id = ?", [res.lastInsertRowid]);
+  return mapHeroBanner(row!);
 }
 
-export function deleteHeroBanner(id: number): void {
-  getDb().prepare("DELETE FROM hero_banners WHERE id = ?").run(id);
+export async function deleteHeroBanner(id: number): Promise<void> {
+  await dbRun("DELETE FROM hero_banners WHERE id = ?", [id]);
 }
 
-export function getCategories(includeInactive = false): Category[] {
-  const db = getDb();
+export async function getCategories(includeInactive = false): Promise<Category[]> {
   const sql = includeInactive
     ? "SELECT * FROM categories ORDER BY sort_order ASC, id ASC"
     : "SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, id ASC";
-  return (db.prepare(sql).all() as Row[]).map(mapCategory);
+  return (await dbAll(sql)).map(mapCategory);
 }
 
-export function saveCategory(cat: Omit<Category, "id"> & { id?: number }): Category {
-  const db = getDb();
+export async function saveCategory(
+  cat: Omit<Category, "id"> & { id?: number }
+): Promise<Category> {
   const slug = slugify(cat.slug || cat.name);
   if (cat.id) {
-    db.prepare(`
-      UPDATE categories SET slug = ?, name = ?, tagline = ?, description = ?, image_url = ?, sort_order = ?, is_active = ?
-      WHERE id = ?
-    `).run(slug, cat.name, cat.tagline, cat.description, cat.imageUrl, cat.sortOrder, cat.isActive ? 1 : 0, cat.id);
-    return mapCategory(db.prepare("SELECT * FROM categories WHERE id = ?").get(cat.id) as Row);
+    await dbRun(
+      `UPDATE categories SET slug = ?, name = ?, tagline = ?, description = ?, image_url = ?, sort_order = ?, is_active = ?
+       WHERE id = ?`,
+      [slug, cat.name, cat.tagline, cat.description, cat.imageUrl, cat.sortOrder, cat.isActive ? 1 : 0, cat.id]
+    );
+    return mapCategory((await dbGet("SELECT * FROM categories WHERE id = ?", [cat.id]))!);
   }
-  const res = db
-    .prepare(`
-      INSERT INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(slug, cat.name, cat.tagline, cat.description, cat.imageUrl, cat.sortOrder, cat.isActive ? 1 : 0);
-  return mapCategory(db.prepare("SELECT * FROM categories WHERE id = ?").get(res.lastInsertRowid) as Row);
+  const res = await dbRun(
+    `INSERT INTO categories (slug, name, tagline, description, image_url, sort_order, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [slug, cat.name, cat.tagline, cat.description, cat.imageUrl, cat.sortOrder, cat.isActive ? 1 : 0]
+  );
+  return mapCategory((await dbGet("SELECT * FROM categories WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function deleteCategory(id: number): void {
-  getDb().prepare("DELETE FROM categories WHERE id = ?").run(id);
+export async function deleteCategory(id: number): Promise<void> {
+  await dbRun("DELETE FROM categories WHERE id = ?", [id]);
 }
 
-export function getVehicles(includeInactive = false): Vehicle[] {
-  const db = getDb();
+export async function getVehicles(includeInactive = false): Promise<Vehicle[]> {
   const sql = includeInactive
     ? "SELECT * FROM vehicles ORDER BY popularity_score DESC, id ASC"
     : "SELECT * FROM vehicles WHERE is_active = 1 ORDER BY popularity_score DESC, id ASC";
-  return (db.prepare(sql).all() as Row[]).map(mapVehicle);
+  return (await dbAll(sql)).map(mapVehicle);
 }
 
-export function getVehicleBySlug(slug: string, includeInactive = false): Vehicle | null {
-  const db = getDb();
+export async function getVehicleBySlug(
+  slug: string,
+  includeInactive = false
+): Promise<Vehicle | null> {
   const sql = includeInactive
     ? "SELECT * FROM vehicles WHERE slug = ?"
     : "SELECT * FROM vehicles WHERE slug = ? AND is_active = 1";
-  const row = db.prepare(sql).get(slug) as Row | undefined;
+  const row = await dbGet(sql, [slug]);
   return row ? mapVehicle(row) : null;
 }
 
-export function saveVehicle(
+export async function saveVehicle(
   v: Omit<Vehicle, "id" | "createdAt" | "updatedAt"> & { id?: number }
-): Vehicle {
-  const db = getDb();
+): Promise<Vehicle> {
   const now = new Date().toISOString();
   const slug = slugify(v.slug || v.name);
   if (v.id) {
-    db.prepare(`
-      UPDATE vehicles SET
+    await dbRun(
+      `UPDATE vehicles SET
         slug = ?, name = ?, category_slug = ?, tagline = ?, starting_price = ?, price_display = ?,
         fuel_types = ?, transmissions = ?, seating_capacity = ?, mileage_or_range = ?,
         engine_spec = ?, power_spec = ?, torque_spec = ?, safety_note = ?, primary_image = ?,
         exterior_images = ?, interior_images = ?, colors = ?, variants = ?,
         safety_features = ?, interior_features = ?, tech_features = ?, brochure_url = ?,
         labels = ?, popularity_score = ?, is_active = ?, updated_at = ?
-      WHERE id = ?
-    `).run(
-      slug,
-      v.name,
-      v.categorySlug,
-      v.tagline,
-      v.startingPrice,
-      v.priceDisplay,
-      JSON.stringify(v.fuelTypes),
-      JSON.stringify(v.transmissions),
-      v.seatingCapacity,
-      v.mileageOrRange,
-      v.engineSpec,
-      v.powerSpec,
-      v.torqueSpec,
-      v.safetyNote,
-      v.primaryImage,
-      JSON.stringify(v.exteriorImages),
-      JSON.stringify(v.interiorImages),
-      JSON.stringify(v.colors),
-      JSON.stringify(v.variants),
-      JSON.stringify(v.safetyFeatures),
-      JSON.stringify(v.interiorFeatures),
-      JSON.stringify(v.techFeatures),
-      v.brochureUrl || `/api/vehicles/${slug}/brochure`,
-      JSON.stringify(v.labels),
-      v.popularityScore,
-      v.isActive ? 1 : 0,
-      now,
-      v.id
+      WHERE id = ?`,
+      [
+        slug,
+        v.name,
+        v.categorySlug,
+        v.tagline,
+        v.startingPrice,
+        v.priceDisplay,
+        JSON.stringify(v.fuelTypes),
+        JSON.stringify(v.transmissions),
+        v.seatingCapacity,
+        v.mileageOrRange,
+        v.engineSpec,
+        v.powerSpec,
+        v.torqueSpec,
+        v.safetyNote,
+        v.primaryImage,
+        JSON.stringify(v.exteriorImages),
+        JSON.stringify(v.interiorImages),
+        JSON.stringify(v.colors),
+        JSON.stringify(v.variants),
+        JSON.stringify(v.safetyFeatures),
+        JSON.stringify(v.interiorFeatures),
+        JSON.stringify(v.techFeatures),
+        v.brochureUrl || `/api/vehicles/${slug}/brochure`,
+        JSON.stringify(v.labels),
+        v.popularityScore,
+        v.isActive ? 1 : 0,
+        now,
+        v.id,
+      ]
     );
-    return mapVehicle(db.prepare("SELECT * FROM vehicles WHERE id = ?").get(v.id) as Row);
+    return mapVehicle((await dbGet("SELECT * FROM vehicles WHERE id = ?", [v.id]))!);
   }
-  const res = db
-    .prepare(`
-      INSERT INTO vehicles (
-        slug, name, category_slug, tagline, starting_price, price_display,
-        fuel_types, transmissions, seating_capacity, mileage_or_range,
-        engine_spec, power_spec, torque_spec, safety_note, primary_image,
-        exterior_images, interior_images, colors, variants,
-        safety_features, interior_features, tech_features, brochure_url,
-        labels, popularity_score, is_active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO vehicles (
+      slug, name, category_slug, tagline, starting_price, price_display,
+      fuel_types, transmissions, seating_capacity, mileage_or_range,
+      engine_spec, power_spec, torque_spec, safety_note, primary_image,
+      exterior_images, interior_images, colors, variants,
+      safety_features, interior_features, tech_features, brochure_url,
+      labels, popularity_score, is_active, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       slug,
       v.name,
       v.categorySlug,
@@ -786,66 +1050,61 @@ export function saveVehicle(
       v.popularityScore,
       v.isActive ? 1 : 0,
       now,
-      now
-    );
-  return mapVehicle(
-    db.prepare("SELECT * FROM vehicles WHERE id = ?").get(res.lastInsertRowid) as Row
+      now,
+    ]
   );
+  return mapVehicle((await dbGet("SELECT * FROM vehicles WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function deleteVehicle(id: number): void {
-  getDb().prepare("DELETE FROM vehicles WHERE id = ?").run(id);
+export async function deleteVehicle(id: number): Promise<void> {
+  await dbRun("DELETE FROM vehicles WHERE id = ?", [id]);
 }
 
-export function getOffers(includeExpiredAndInactive = false): Offer[] {
-  const db = getDb();
+export async function getOffers(includeExpiredAndInactive = false): Promise<Offer[]> {
   if (includeExpiredAndInactive) {
-    return (
-      db.prepare("SELECT * FROM offers ORDER BY valid_until DESC, id DESC").all() as Row[]
-    ).map(mapOffer);
+    return (await dbAll("SELECT * FROM offers ORDER BY valid_until DESC, id DESC")).map(mapOffer);
   }
   const today = todayISODate();
   return (
-    db
-      .prepare(
-        "SELECT * FROM offers WHERE is_active = 1 AND valid_until >= ? ORDER BY valid_until ASC, id DESC"
-      )
-      .all(today) as Row[]
+    await dbAll(
+      "SELECT * FROM offers WHERE is_active = 1 AND valid_until >= ? ORDER BY valid_until ASC, id DESC",
+      [today]
+    )
   ).map(mapOffer);
 }
 
-export function saveOffer(offer: Omit<Offer, "id" | "createdAt"> & { id?: number }): Offer {
-  const db = getDb();
+export async function saveOffer(
+  offer: Omit<Offer, "id" | "createdAt"> & { id?: number }
+): Promise<Offer> {
   const now = new Date().toISOString();
   if (offer.id) {
-    db.prepare(`
-      UPDATE offers SET
+    await dbRun(
+      `UPDATE offers SET
         title = ?, offer_type = ?, vehicle_slug = ?, vehicle_name = ?, image_url = ?,
         offer_amount = ?, description = ?, valid_until = ?, terms = ?, is_active = ?
-      WHERE id = ?
-    `).run(
-      offer.title,
-      offer.offerType,
-      offer.vehicleSlug,
-      offer.vehicleName,
-      offer.imageUrl,
-      offer.offerAmount,
-      offer.description,
-      offer.validUntil,
-      offer.terms,
-      offer.isActive ? 1 : 0,
-      offer.id
+      WHERE id = ?`,
+      [
+        offer.title,
+        offer.offerType,
+        offer.vehicleSlug,
+        offer.vehicleName,
+        offer.imageUrl,
+        offer.offerAmount,
+        offer.description,
+        offer.validUntil,
+        offer.terms,
+        offer.isActive ? 1 : 0,
+        offer.id,
+      ]
     );
-    return mapOffer(db.prepare("SELECT * FROM offers WHERE id = ?").get(offer.id) as Row);
+    return mapOffer((await dbGet("SELECT * FROM offers WHERE id = ?", [offer.id]))!);
   }
-  const res = db
-    .prepare(`
-      INSERT INTO offers (
-        title, offer_type, vehicle_slug, vehicle_name, image_url,
-        offer_amount, description, valid_until, terms, is_active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO offers (
+      title, offer_type, vehicle_slug, vehicle_name, image_url,
+      offer_amount, description, valid_until, terms, is_active, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       offer.title,
       offer.offerType,
       offer.vehicleSlug,
@@ -856,36 +1115,56 @@ export function saveOffer(offer: Omit<Offer, "id" | "createdAt"> & { id?: number
       offer.validUntil,
       offer.terms,
       offer.isActive ? 1 : 0,
-      now
-    );
-  return mapOffer(
-    db.prepare("SELECT * FROM offers WHERE id = ?").get(res.lastInsertRowid) as Row
+      now,
+    ]
   );
+  return mapOffer((await dbGet("SELECT * FROM offers WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function deleteOffer(id: number): void {
-  getDb().prepare("DELETE FROM offers WHERE id = ?").run(id);
+export async function deleteOffer(id: number): Promise<void> {
+  await dbRun("DELETE FROM offers WHERE id = ?", [id]);
 }
 
-export function getLocations(includeInactive = false): DealershipLocation[] {
-  const db = getDb();
+export async function getLocations(includeInactive = false): Promise<DealershipLocation[]> {
   const sql = includeInactive
     ? "SELECT * FROM locations ORDER BY is_primary DESC, id ASC"
     : "SELECT * FROM locations WHERE is_active = 1 ORDER BY is_primary DESC, id ASC";
-  return (db.prepare(sql).all() as Row[]).map(mapLocation);
+  return (await dbAll(sql)).map(mapLocation);
 }
 
-export function saveLocation(
+export async function saveLocation(
   loc: Omit<DealershipLocation, "id"> & { id?: number }
-): DealershipLocation {
-  const db = getDb();
+): Promise<DealershipLocation> {
   if (loc.id) {
-    db.prepare(`
-      UPDATE locations SET
+    await dbRun(
+      `UPDATE locations SET
         name = ?, type = ?, address = ?, city = ?, pincode = ?, phone = ?, whatsapp = ?,
         business_hours = ?, map_embed_url = ?, directions_url = ?, is_primary = ?, is_active = ?
-      WHERE id = ?
-    `).run(
+      WHERE id = ?`,
+      [
+        loc.name,
+        loc.type,
+        loc.address,
+        loc.city,
+        loc.pincode,
+        loc.phone,
+        loc.whatsapp,
+        loc.businessHours,
+        loc.mapEmbedUrl,
+        loc.directionsUrl,
+        loc.isPrimary ? 1 : 0,
+        loc.isActive ? 1 : 0,
+        loc.id,
+      ]
+    );
+    return mapLocation((await dbGet("SELECT * FROM locations WHERE id = ?", [loc.id]))!);
+  }
+  const res = await dbRun(
+    `INSERT INTO locations (
+      name, type, address, city, pincode, phone, whatsapp,
+      business_hours, map_embed_url, directions_url, is_primary, is_active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       loc.name,
       loc.type,
       loc.address,
@@ -898,80 +1177,50 @@ export function saveLocation(
       loc.directionsUrl,
       loc.isPrimary ? 1 : 0,
       loc.isActive ? 1 : 0,
-      loc.id
-    );
-    return mapLocation(db.prepare("SELECT * FROM locations WHERE id = ?").get(loc.id) as Row);
-  }
-  const res = db
-    .prepare(`
-      INSERT INTO locations (
-        name, type, address, city, pincode, phone, whatsapp,
-        business_hours, map_embed_url, directions_url, is_primary, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
-      loc.name,
-      loc.type,
-      loc.address,
-      loc.city,
-      loc.pincode,
-      loc.phone,
-      loc.whatsapp,
-      loc.businessHours,
-      loc.mapEmbedUrl,
-      loc.directionsUrl,
-      loc.isPrimary ? 1 : 0,
-      loc.isActive ? 1 : 0
-    );
-  return mapLocation(
-    db.prepare("SELECT * FROM locations WHERE id = ?").get(res.lastInsertRowid) as Row
+    ]
   );
+  return mapLocation((await dbGet("SELECT * FROM locations WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function deleteLocation(id: number): void {
-  getDb().prepare("DELETE FROM locations WHERE id = ?").run(id);
+export async function deleteLocation(id: number): Promise<void> {
+  await dbRun("DELETE FROM locations WHERE id = ?", [id]);
 }
 
-export function getTestimonials(includeUnapproved = false): Testimonial[] {
-  const db = getDb();
+export async function getTestimonials(includeUnapproved = false): Promise<Testimonial[]> {
   const sql = includeUnapproved
     ? "SELECT * FROM testimonials ORDER BY id DESC"
     : "SELECT * FROM testimonials WHERE is_active = 1 AND is_approved = 1 ORDER BY id DESC";
-  return (db.prepare(sql).all() as Row[]).map(mapTestimonial);
+  return (await dbAll(sql)).map(mapTestimonial);
 }
 
-export function saveTestimonial(
+export async function saveTestimonial(
   t: Omit<Testimonial, "id" | "createdAt"> & { id?: number }
-): Testimonial {
-  const db = getDb();
+): Promise<Testimonial> {
   const now = new Date().toISOString();
   if (t.id) {
-    db.prepare(`
-      UPDATE testimonials SET
+    await dbRun(
+      `UPDATE testimonials SET
         customer_name = ?, location = ?, vehicle_purchased = ?, review = ?,
         rating = ?, is_approved = ?, is_active = ?
-      WHERE id = ?
-    `).run(
-      t.customerName,
-      t.location,
-      t.vehiclePurchased,
-      t.review,
-      t.rating,
-      t.isApproved ? 1 : 0,
-      t.isActive ? 1 : 0,
-      t.id
+      WHERE id = ?`,
+      [
+        t.customerName,
+        t.location,
+        t.vehiclePurchased,
+        t.review,
+        t.rating,
+        t.isApproved ? 1 : 0,
+        t.isActive ? 1 : 0,
+        t.id,
+      ]
     );
-    return mapTestimonial(
-      db.prepare("SELECT * FROM testimonials WHERE id = ?").get(t.id) as Row
-    );
+    return mapTestimonial((await dbGet("SELECT * FROM testimonials WHERE id = ?", [t.id]))!);
   }
-  const res = db
-    .prepare(`
-      INSERT INTO testimonials (
-        customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO testimonials (
+      customer_name, location, vehicle_purchased, review, rating, is_approved, is_active, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       t.customerName,
       t.location,
       t.vehiclePurchased,
@@ -979,37 +1228,30 @@ export function saveTestimonial(
       t.rating,
       t.isApproved ? 1 : 0,
       t.isActive ? 1 : 0,
-      now
-    );
-  return mapTestimonial(
-    db.prepare("SELECT * FROM testimonials WHERE id = ?").get(res.lastInsertRowid) as Row
+      now,
+    ]
   );
+  return mapTestimonial((await dbGet("SELECT * FROM testimonials WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function deleteTestimonial(id: number): void {
-  getDb().prepare("DELETE FROM testimonials WHERE id = ?").run(id);
+export async function deleteTestimonial(id: number): Promise<void> {
+  await dbRun("DELETE FROM testimonials WHERE id = ?", [id]);
 }
 
-export function getTestDriveBookings(): TestDriveBooking[] {
-  return (
-    getDb()
-      .prepare("SELECT * FROM test_drive_bookings ORDER BY id DESC")
-      .all() as Row[]
-  ).map(mapTestDrive);
+export async function getTestDriveBookings(): Promise<TestDriveBooking[]> {
+  return (await dbAll("SELECT * FROM test_drive_bookings ORDER BY id DESC")).map(mapTestDrive);
 }
 
-export function createTestDriveBooking(
+export async function createTestDriveBooking(
   data: Omit<TestDriveBooking, "id" | "status" | "notes" | "createdAt">
-): TestDriveBooking {
+): Promise<TestDriveBooking> {
   const now = new Date().toISOString();
-  const res = getDb()
-    .prepare(`
-      INSERT INTO test_drive_bookings (
-        full_name, mobile, email, category_slug, vehicle_name, preferred_showroom,
-        preferred_date, preferred_time, city, consent, status, notes, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO test_drive_bookings (
+      full_name, mobile, email, category_slug, vehicle_name, preferred_showroom,
+      preferred_date, preferred_time, city, consent, status, notes, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', '', ?)`,
+    [
       data.fullName,
       data.mobile,
       data.email,
@@ -1020,49 +1262,44 @@ export function createTestDriveBooking(
       data.preferredTime,
       data.city,
       data.consent ? 1 : 0,
-      now
-    );
+      now,
+    ]
+  );
   return mapTestDrive(
-    getDb()
-      .prepare("SELECT * FROM test_drive_bookings WHERE id = ?")
-      .get(res.lastInsertRowid) as Row
+    (await dbGet("SELECT * FROM test_drive_bookings WHERE id = ?", [res.lastInsertRowid]))!
   );
 }
 
-export function updateTestDriveStatus(
+export async function updateTestDriveStatus(
   id: number,
   status: TestDriveBooking["status"],
   notes?: string
-): void {
+): Promise<void> {
   if (notes !== undefined) {
-    getDb()
-      .prepare("UPDATE test_drive_bookings SET status = ?, notes = ? WHERE id = ?")
-      .run(status, notes, id);
+    await dbRun("UPDATE test_drive_bookings SET status = ?, notes = ? WHERE id = ?", [
+      status,
+      notes,
+      id,
+    ]);
   } else {
-    getDb()
-      .prepare("UPDATE test_drive_bookings SET status = ? WHERE id = ?")
-      .run(status, id);
+    await dbRun("UPDATE test_drive_bookings SET status = ? WHERE id = ?", [status, id]);
   }
 }
 
-export function getServiceBookings(): ServiceBooking[] {
-  return (
-    getDb().prepare("SELECT * FROM service_bookings ORDER BY id DESC").all() as Row[]
-  ).map(mapServiceBooking);
+export async function getServiceBookings(): Promise<ServiceBooking[]> {
+  return (await dbAll("SELECT * FROM service_bookings ORDER BY id DESC")).map(mapServiceBooking);
 }
 
-export function createServiceBooking(
+export async function createServiceBooking(
   data: Omit<ServiceBooking, "id" | "status" | "createdAt">
-): ServiceBooking {
+): Promise<ServiceBooking> {
   const now = new Date().toISOString();
-  const res = getDb()
-    .prepare(`
-      INSERT INTO service_bookings (
-        customer_name, mobile, vehicle_model, registration_number, service_type,
-        preferred_centre, preferred_date, comments, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO service_bookings (
+      customer_name, mobile, vehicle_model, registration_number, service_type,
+      preferred_centre, preferred_date, comments, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)`,
+    [
       data.customerName,
       data.mobile,
       data.vehicleModel,
@@ -1071,62 +1308,52 @@ export function createServiceBooking(
       data.preferredCentre,
       data.preferredDate,
       data.comments,
-      now
-    );
+      now,
+    ]
+  );
   return mapServiceBooking(
-    getDb()
-      .prepare("SELECT * FROM service_bookings WHERE id = ?")
-      .get(res.lastInsertRowid) as Row
+    (await dbGet("SELECT * FROM service_bookings WHERE id = ?", [res.lastInsertRowid]))!
   );
 }
 
-export function updateServiceStatus(
+export async function updateServiceStatus(
   id: number,
   status: ServiceBooking["status"]
-): void {
-  getDb()
-    .prepare("UPDATE service_bookings SET status = ? WHERE id = ?")
-    .run(status, id);
+): Promise<void> {
+  await dbRun("UPDATE service_bookings SET status = ? WHERE id = ?", [status, id]);
 }
 
-export function getEnquiries(): Enquiry[] {
-  return (
-    getDb().prepare("SELECT * FROM enquiries ORDER BY id DESC").all() as Row[]
-  ).map(mapEnquiry);
+export async function getEnquiries(): Promise<Enquiry[]> {
+  return (await dbAll("SELECT * FROM enquiries ORDER BY id DESC")).map(mapEnquiry);
 }
 
-export function createEnquiry(
+export async function createEnquiry(
   data: Omit<Enquiry, "id" | "status" | "createdAt">
-): Enquiry {
+): Promise<Enquiry> {
   const now = new Date().toISOString();
-  const res = getDb()
-    .prepare(`
-      INSERT INTO enquiries (
-        enquiry_type, full_name, mobile, email, vehicle_name, offer_title,
-        loan_amount, tenure_months, down_payment, city, message, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', ?)
-    `)
-    .run(
+  const res = await dbRun(
+    `INSERT INTO enquiries (
+      enquiry_type, full_name, mobile, email, vehicle_name, offer_title,
+      loan_amount, tenure_months, down_payment, city, message, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', ?)`,
+    [
       data.enquiryType,
       data.fullName,
       data.mobile,
       data.email,
       data.vehicleName,
       data.offerTitle,
-      data.loanAmount,
-      data.tenureMonths,
-      data.downPayment,
+      data.loanAmount ?? null,
+      data.tenureMonths ?? null,
+      data.downPayment ?? null,
       data.city,
       data.message,
-      now
-    );
-  return mapEnquiry(
-    getDb().prepare("SELECT * FROM enquiries WHERE id = ?").get(res.lastInsertRowid) as Row
+      now,
+    ]
   );
+  return mapEnquiry((await dbGet("SELECT * FROM enquiries WHERE id = ?", [res.lastInsertRowid]))!);
 }
 
-export function updateEnquiryStatus(id: number, status: Enquiry["status"]): void {
-  getDb()
-    .prepare("UPDATE enquiries SET status = ? WHERE id = ?")
-    .run(status, id);
+export async function updateEnquiryStatus(id: number, status: Enquiry["status"]): Promise<void> {
+  await dbRun("UPDATE enquiries SET status = ? WHERE id = ?", [status, id]);
 }

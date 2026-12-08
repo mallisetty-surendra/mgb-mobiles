@@ -12,7 +12,7 @@ export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ bookings: getTestDriveBookings() });
+  return NextResponse.json({ bookings: await getTestDriveBookings() });
 }
 
 export async function POST(req: Request) {
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const booking = createTestDriveBooking({
+    const booking = await createTestDriveBooking({
       fullName,
       mobile: `+91 ${mobile}`,
       email,
@@ -97,6 +97,6 @@ export async function PATCH(req: Request) {
   if (!body.id || !body.status) {
     return NextResponse.json({ error: "Missing id or status" }, { status: 400 });
   }
-  updateTestDriveStatus(Number(body.id), body.status, body.notes);
+  await updateTestDriveStatus(Number(body.id), body.status, body.notes);
   return NextResponse.json({ ok: true });
 }

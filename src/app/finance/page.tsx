@@ -36,8 +36,8 @@ const FINANCE_FAQS = [
 
 export const dynamic = "force-dynamic";
 
-export default function FinancePage() {
-  const vehicles = getVehicles(false);
+export default async function FinancePage() {
+  const vehicles = await getVehicles(false);
 
   return (
     <div className="min-h-screen bg-[#F4F5F7]">

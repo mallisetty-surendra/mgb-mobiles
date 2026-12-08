@@ -4,10 +4,12 @@ import { PRIMARY_LOCATION_SLUG, SITE_URL } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const categories = getCategories(false);
-  const vehicles = getVehicles(false);
+  const [categories, vehicles] = await Promise.all([
+    getCategories(false),
+    getVehicles(false),
+  ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },

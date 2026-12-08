@@ -113,14 +113,17 @@ const WHY_CHOOSE_ITEMS = [
   },
 ];
 
-export default function HomePage() {
-  const banners = getHeroBanners(false);
-  const categories = getCategories(false);
-  const vehicles = getVehicles(false);
-  const offers = getOffers(false);
-  const locations = getLocations(false);
-  const testimonials = getTestimonials(false);
-  const settings = getSiteSettings();
+export default async function HomePage() {
+  const [banners, categories, vehicles, offers, locations, testimonials, settings] =
+    await Promise.all([
+      getHeroBanners(false),
+      getCategories(false),
+      getVehicles(false),
+      getOffers(false),
+      getLocations(false),
+      getTestimonials(false),
+      getSiteSettings(),
+    ]);
 
   const featuredVehicles = vehicles.slice(0, 6);
 

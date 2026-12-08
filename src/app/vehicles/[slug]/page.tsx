@@ -24,7 +24,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const vehicle = getVehicleBySlug(slug);
+  const vehicle = await getVehicleBySlug(slug);
   if (!vehicle) {
     return { title: "Vehicle Not Found" };
   }
@@ -49,12 +49,16 @@ export default async function VehicleDetailsPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const vehicle = getVehicleBySlug(slug);
+  const vehicle = await getVehicleBySlug(slug);
   if (!vehicle) notFound();
 
-  const categories = getCategories(false);
+  const [categories, allVehicles, activeOffers, settings] = await Promise.all([
+    getCategories(false),
+    getVehicles(false),
+    getOffers(false),
+    getSiteSettings(),
+  ]);
   const category = categories.find((c) => c.slug === vehicle.categorySlug);
-  const allVehicles = getVehicles(false);
   const relatedVehicles = allVehicles
     .filter((v) => v.slug !== vehicle.slug)
     .sort((a, b) => {
@@ -64,12 +68,11 @@ export default async function VehicleDetailsPage({
     })
     .slice(0, 3);
 
-  const matchingOffers = getOffers(false).filter(
+  const matchingOffers = activeOffers.filter(
     (o) =>
       o.vehicleSlug === vehicle.slug ||
       o.vehicleName.toLowerCase() === vehicle.name.toLowerCase()
   );
-  const settings = getSiteSettings();
 
   const breadcrumbs = [
     { name: "Home", path: "/" },

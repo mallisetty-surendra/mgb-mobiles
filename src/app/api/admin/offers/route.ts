@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { deleteOffer, saveOffer } from "@/lib/db";
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const b = (await req.json()) as Record<string, unknown>;
-  const offer = saveOffer({
+  const offer = await saveOffer({
     title: String(b.title || "").trim(),
     offerType: String(b.offerType || "Cash Benefit") as OfferType,
     vehicleSlug: String(b.vehicleSlug || ""),
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     terms: String(b.terms || "*Terms and conditions apply."),
     isActive: b.isActive === undefined ? true : Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
   return NextResponse.json({ offer }, { status: 201 });
 }
 
@@ -29,7 +31,7 @@ export async function PUT(req: Request) {
   }
   const b = (await req.json()) as Record<string, unknown>;
   if (!b.id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  const offer = saveOffer({
+  const offer = await saveOffer({
     id: Number(b.id),
     title: String(b.title || "").trim(),
     offerType: String(b.offerType || "Cash Benefit") as OfferType,
@@ -42,6 +44,7 @@ export async function PUT(req: Request) {
     terms: String(b.terms || "*Terms and conditions apply."),
     isActive: Boolean(b.isActive),
   });
+  revalidatePath("/", "layout");
   return NextResponse.json({ offer });
 }
 
@@ -52,6 +55,7 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  deleteOffer(id);
+  await deleteOffer(id);
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

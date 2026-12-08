@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { createEnquiry, getEnquiries, updateEnquiryStatus } from "@/lib/db";
 import { appendLeadToGoogleSheet } from "@/lib/google-sheets";
-import type { EnquiryType } from "@/lib/types";
+import type { Enquiry, EnquiryType } from "@/lib/types";
 import { normalizeIndianMobile } from "@/lib/validators";
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ enquiries: getEnquiries() });
+  return NextResponse.json({ enquiries: await getEnquiries() });
 }
 
 export async function POST(req: Request) {
@@ -44,9 +44,9 @@ export async function POST(req: Request) {
     };
 
     let enquiryId: number | string = Date.now();
-    let savedEnquiry: ReturnType<typeof createEnquiry> | null = null;
+    let savedEnquiry: Enquiry | null = null;
     try {
-      savedEnquiry = createEnquiry(enquiryInput);
+      savedEnquiry = await createEnquiry(enquiryInput);
       enquiryId = savedEnquiry.id;
     } catch (dbErr) {
       console.error("[api/enquiries] SQLite write failed:", dbErr);
@@ -105,6 +105,6 @@ export async function PATCH(req: Request) {
   if (!body.id || !body.status) {
     return NextResponse.json({ error: "Missing id or status" }, { status: 400 });
   }
-  updateEnquiryStatus(Number(body.id), body.status);
+  await updateEnquiryStatus(Number(body.id), body.status);
   return NextResponse.json({ ok: true });
 }
