@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import type { Vehicle } from "@/lib/types";
 import {
   calculateEMI,
-  ENQUIRY_CITIES,
   formatINR,
   isValidIndianMobile,
 } from "@/lib/validators";
@@ -33,7 +32,7 @@ export function EmiCalculator({
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
-  const [city, setCity] = useState("Anantapur");
+  const [city, setCity] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -381,19 +380,15 @@ export function EmiCalculator({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    City / Town
+                    City
                   </label>
-                  <select
+                  <input
+                    type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    placeholder="City"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#E31837] focus:outline-none"
-                  >
-                    {ENQUIRY_CITIES.map((cityOption) => (
-                      <option key={cityOption} value={cityOption}>
-                        {cityOption}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 

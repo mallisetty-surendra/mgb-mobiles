@@ -3,14 +3,14 @@
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import type { Vehicle } from "@/lib/types";
-import { ENQUIRY_CITIES, isValidIndianMobile } from "@/lib/validators";
+import { isValidIndianMobile } from "@/lib/validators";
 
 export function ContactEnquiryForm({ vehicles }: { vehicles: Vehicle[] }) {
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [vehicleName, setVehicleName] = useState("");
-  const [city, setCity] = useState("Anantapur");
+  const [city, setCity] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -149,19 +149,15 @@ export function ContactEnquiryForm({ vehicles }: { vehicles: Vehicle[] }) {
 
       <div>
         <label className="mb-1 block text-xs font-semibold text-slate-700">
-          City / Town
+          City
         </label>
-        <select
+        <input
+          type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
+          placeholder="City"
           className={inputClass}
-        >
-          {ENQUIRY_CITIES.map((cityOption) => (
-            <option key={cityOption} value={cityOption}>
-              {cityOption}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       <div>
