@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSiteSettings, getVehicleBySlug } from "@/lib/db";
-import { getVariantFuelType } from "@/lib/fuel";
+import { getFuelStartingVariant, getVehicleFuelOptions } from "@/lib/fuel";
 
 export async function GET(
   _req: Request,
@@ -12,11 +12,12 @@ export async function GET(
     return NextResponse.json({ error: "Vehicle not found" }, { status: 404 });
   }
   const settings = await getSiteSettings();
-  const variantsRows = vehicle.variants
-    .map(
-      (v) =>
-        `<tr><td><strong>${escapeHtml(v.name)}</strong></td><td>${escapeHtml(getVariantFuelType(v, vehicle.fuelTypes))}</td><td>${escapeHtml(v.powertrain)}</td><td>${escapeHtml(v.transmission)}</td><td>${escapeHtml(v.priceDisplay)}</td><td>${escapeHtml(v.highlights)}</td></tr>`
-    )
+  const fuelRows = getVehicleFuelOptions(vehicle)
+    .map((fuel) => {
+      const matched = getFuelStartingVariant(vehicle, fuel);
+      const price = matched?.priceDisplay || vehicle.priceDisplay || "Price on Request";
+      return `<tr><td><strong>${escapeHtml(fuel)} Ex-Showroom Price</strong></td><td>${escapeHtml(price)}</td></tr>`;
+    })
     .join("");
 
   const html = `<!DOCTYPE html>
@@ -62,10 +63,10 @@ export async function GET(
     <div class="card"><div class="label">Seating & Range/Mileage</div><div class="val">${escapeHtml(vehicle.seatingCapacity)} • ${escapeHtml(vehicle.mileageOrRange)}</div></div>
   </div>
 
-  <h3>Available Variants</h3>
+  <h3>Ex-Showroom Prices by Fuel Option</h3>
   <table>
-    <thead><tr><th>Variant</th><th>Fuel</th><th>Powertrain</th><th>Transmission</th><th>Ex-Showroom</th><th>Key Highlights</th></tr></thead>
-    <tbody>${variantsRows}</tbody>
+    <thead><tr><th>Fuel Type</th><th>Ex-Showroom Price</th></tr></thead>
+    <tbody>${fuelRows}</tbody>
   </table>
 
   <h3>Safety Features</h3>

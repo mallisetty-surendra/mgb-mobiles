@@ -34,9 +34,7 @@ export function VehicleCard({
       ? fuelMatchedVariant.exShowroomPrice
       : vehicle.startingPrice;
   const enquiryVehicleLabel =
-    normalizedFuel && fuelMatchedVariant
-      ? `${vehicle.name} (${normalizedFuel} - ${fuelMatchedVariant.name})`
-      : vehicle.name;
+    normalizedFuel ? `${vehicle.name} (${normalizedFuel})` : vehicle.name;
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition duration-300 hover:-translate-y-0.5 hover:shadow-lg">

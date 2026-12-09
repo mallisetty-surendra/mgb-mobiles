@@ -1389,8 +1389,13 @@ export function AdminVehiclesPanel({
             vehicleFuelTypes={editing.fuelTypes || []}
             defaultPowertrain={editing.engineSpec || ""}
             defaultTransmission={(editing.transmissions || []).join(" / ")}
-            onChange={({ variants, colors }) =>
-              setEditing({ ...editing, variants, colors })
+            onChange={({ fuelTypes, variants, colors }) =>
+              setEditing({
+                ...editing,
+                ...(fuelTypes ? { fuelTypes } : {}),
+                variants,
+                colors,
+              })
             }
           />
 

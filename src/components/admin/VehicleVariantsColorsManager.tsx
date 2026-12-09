@@ -1,17 +1,10 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  Palette,
-  Plus,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Fuel, Palette, Plus, Trash2 } from "lucide-react";
 import {
   getFuelBadgeClass,
-  getVariantFuelType,
+  getFuelStartingVariant,
+  normalizeFuelLabel,
   STANDARD_FUEL_TYPES,
 } from "@/lib/fuel";
 import type { VehicleColor, VehicleVariant } from "@/lib/types";
@@ -23,6 +16,7 @@ interface VehicleVariantsColorsManagerProps {
   defaultPowertrain?: string;
   defaultTransmission?: string;
   onChange: (next: {
+    fuelTypes?: string[];
     variants: VehicleVariant[];
     colors: VehicleColor[];
   }) => void;
@@ -42,7 +36,7 @@ const MAHINDRA_PRESET_COLORS: VehicleColor[] = [
 ];
 
 function formatInrToDisplay(amount: number): string {
-  if (!Number.isFinite(amount) || amount <= 0) return "";
+  if (!Number.isFinite(amount) || amount <= 0) return "Price on Request";
   if (amount >= 100000) {
     const lakhs = (amount / 100000).toFixed(2);
     return `₹${lakhs} Lakh*`;
@@ -72,64 +66,108 @@ export function VehicleVariantsColorsManager({
   defaultTransmission = "",
   onChange,
 }: VehicleVariantsColorsManagerProps) {
-  /* ---------------- Variants Helpers ---------------- */
-  function addVariant(fuelType?: string) {
-    const chosenFuel = fuelType || vehicleFuelTypes[0] || "Diesel";
-    const nextVariant: VehicleVariant = {
-      name: "",
-      fuelType: chosenFuel,
+  const normalizedSelectedFuels = Array.from(
+    new Set(vehicleFuelTypes.map((f) => normalizeFuelLabel(f)).filter(Boolean))
+  );
+
+  function buildFuelEntry(
+    fuel: string,
+    exShowroomPrice: number,
+    priceDisplay: string
+  ): VehicleVariant {
+    return {
+      name: `${fuel} Ex-Showroom`,
+      fuelType: fuel,
       powertrain: defaultPowertrain,
       transmission: defaultTransmission,
-      exShowroomPrice: 0,
-      priceDisplay: "",
+      exShowroomPrice: Math.max(0, Math.round(exShowroomPrice || 0)),
+      priceDisplay:
+        priceDisplay.trim() || formatInrToDisplay(exShowroomPrice || 0),
       highlights: "",
     };
-    onChange({ variants: [...variants, nextVariant], colors });
   }
 
-  function duplicateVariant(index: number) {
-    const source = variants[index];
-    if (!source) return;
-    const copy: VehicleVariant = {
-      ...source,
-      name: source.name ? `${source.name} (Copy)` : "",
+  function getFuelPriceState(fuel: string): {
+    exShowroomPrice: number;
+    priceDisplay: string;
+  } {
+    const matched = getFuelStartingVariant(
+      { fuelTypes: normalizedSelectedFuels, variants },
+      fuel
+    );
+    if (!matched) {
+      return { exShowroomPrice: 0, priceDisplay: "Price on Request" };
+    }
+    return {
+      exShowroomPrice: matched.exShowroomPrice || 0,
+      priceDisplay: matched.priceDisplay || formatInrToDisplay(matched.exShowroomPrice),
     };
-    const next = [...variants];
-    next.splice(index + 1, 0, copy);
-    onChange({ variants: next, colors });
   }
 
-  function updateVariant(
-    index: number,
-    patch: Partial<VehicleVariant>,
-    autoFormatDisplay = false
-  ) {
-    const next = variants.map((item, idx) => {
-      if (idx !== index) return item;
-      const updated = { ...item, ...patch };
-      if (autoFormatDisplay && typeof patch.exShowroomPrice === "number") {
-        const prevAuto = formatInrToDisplay(item.exShowroomPrice);
-        if (!item.priceDisplay.trim() || item.priceDisplay === prevAuto) {
-          updated.priceDisplay = formatInrToDisplay(patch.exShowroomPrice);
-        }
+  function rebuildVariantsForFuels(
+    nextFuels: string[],
+    override?: { fuel: string; exShowroomPrice: number; priceDisplay: string }
+  ): VehicleVariant[] {
+    return nextFuels.map((fuel) => {
+      if (override && override.fuel === fuel) {
+        return buildFuelEntry(
+          fuel,
+          override.exShowroomPrice,
+          override.priceDisplay
+        );
       }
-      return updated;
+      const existing = getFuelPriceState(fuel);
+      return buildFuelEntry(fuel, existing.exShowroomPrice, existing.priceDisplay);
     });
-    onChange({ variants: next, colors });
   }
 
-  function moveVariant(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= variants.length) return;
-    const next = [...variants];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    onChange({ variants: next, colors });
-  }
-
-  function removeVariant(index: number) {
+  function toggleFuel(fuel: string) {
+    const isEnabled = normalizedSelectedFuels.includes(fuel);
+    const nextFuels = isEnabled
+      ? normalizedSelectedFuels.filter((f) => f !== fuel)
+      : STANDARD_FUEL_TYPES.filter(
+          (f) => f === fuel || normalizedSelectedFuels.includes(f)
+        );
     onChange({
-      variants: variants.filter((_, idx) => idx !== index),
+      fuelTypes: nextFuels,
+      variants: rebuildVariantsForFuels(nextFuels),
+      colors,
+    });
+  }
+
+  function updateFuelPrice(
+    fuel: string,
+    patch: { exShowroomPrice?: number; priceDisplay?: string },
+    autoFormat = false
+  ) {
+    const nextFuels = normalizedSelectedFuels.includes(fuel)
+      ? normalizedSelectedFuels
+      : [...normalizedSelectedFuels, fuel];
+    const current = getFuelPriceState(fuel);
+    const nextNum =
+      patch.exShowroomPrice !== undefined
+        ? Math.max(0, Math.round(patch.exShowroomPrice || 0))
+        : current.exShowroomPrice;
+    let nextDisplay =
+      patch.priceDisplay !== undefined ? patch.priceDisplay : current.priceDisplay;
+    if (autoFormat && patch.exShowroomPrice !== undefined) {
+      const prevAuto = formatInrToDisplay(current.exShowroomPrice);
+      if (
+        !current.priceDisplay.trim() ||
+        current.priceDisplay === prevAuto ||
+        current.priceDisplay === "Price on Request"
+      ) {
+        nextDisplay = formatInrToDisplay(nextNum);
+      }
+    }
+
+    onChange({
+      fuelTypes: nextFuels,
+      variants: rebuildVariantsForFuels(nextFuels, {
+        fuel,
+        exShowroomPrice: nextNum,
+        priceDisplay: nextDisplay,
+      }),
       colors,
     });
   }
@@ -141,10 +179,15 @@ export function VehicleVariantsColorsManager({
         (c) => c.name.trim().toLowerCase() === preset.name.toLowerCase()
       );
       if (alreadyExists) return;
-      onChange({ variants, colors: [...colors, { ...preset }] });
+      onChange({
+        fuelTypes: normalizedSelectedFuels,
+        variants,
+        colors: [...colors, { ...preset }],
+      });
       return;
     }
     onChange({
+      fuelTypes: normalizedSelectedFuels,
       variants,
       colors: [...colors, { name: "", hex: "#141619" }],
     });
@@ -154,20 +197,12 @@ export function VehicleVariantsColorsManager({
     const next = colors.map((item, idx) =>
       idx === index ? { ...item, ...patch } : item
     );
-    onChange({ variants, colors: next });
-  }
-
-  function moveColor(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= colors.length) return;
-    const next = [...colors];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    onChange({ variants, colors: next });
+    onChange({ fuelTypes: normalizedSelectedFuels, variants, colors: next });
   }
 
   function removeColor(index: number) {
     onChange({
+      fuelTypes: normalizedSelectedFuels,
       variants,
       colors: colors.filter((_, idx) => idx !== index),
     });
@@ -175,223 +210,88 @@ export function VehicleVariantsColorsManager({
 
   return (
     <div className="space-y-5 border-t border-slate-100 pt-4">
-      {/* Variants & Trims Builder */}
+      {/* Fuel Type Ex-Showroom Pricing */}
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 className="flex items-center gap-1.5 font-heading text-sm font-bold text-[#0B192C]">
-              <Sparkles className="h-4 w-4 text-[#E31837]" />
-              Variants &amp; Trims ({variants.length})
-            </h4>
-            <p className="text-[11px] text-slate-500">
-              Add trim levels, powertrains, transmissions, and Ex-Showroom pricing.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(["Petrol", "Diesel", "CNG", "Electric"] as const).map((fuel) => (
-              <button
-                key={`add-${fuel}`}
-                type="button"
-                onClick={() => addVariant(fuel)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B192C] hover:border-[#E31837] hover:text-[#E31837]"
-              >
-                <Plus className="h-3 w-3" /> {fuel}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => addVariant()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132946]"
-            >
-              <Plus className="h-3.5 w-3.5" /> Add Variant
-            </button>
-          </div>
+        <div>
+          <h4 className="flex items-center gap-1.5 font-heading text-sm font-bold text-[#0B192C]">
+            <Fuel className="h-4 w-4 text-[#E31837]" />
+            Fuel Options &amp; Ex-Showroom Pricing
+          </h4>
+          <p className="text-[11px] text-slate-500">
+            Enable Petrol, Diesel, CNG, or Electric and set the Ex-Showroom price for each fuel type.
+          </p>
         </div>
 
-        {variants.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-xs text-slate-500">
-            No variants added yet. Click <strong>Add Variant</strong> above to add trims like Z2, Z4, or Z8 L.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {variants.map((variant, idx) => {
-              const resolvedFuel = getVariantFuelType(variant, vehicleFuelTypes);
-              return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {STANDARD_FUEL_TYPES.map((fuel) => {
+            const enabled = normalizedSelectedFuels.includes(fuel);
+            const state = getFuelPriceState(fuel);
+            return (
               <div
-                key={`variant-${idx}`}
-                className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3"
+                key={fuel}
+                className={`rounded-xl border p-3.5 transition ${
+                  enabled
+                    ? "border-slate-300 bg-white shadow-2xs"
+                    : "border-slate-200 bg-slate-100/60 opacity-75"
+                }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0B192C] px-1.5 text-[10px] font-bold text-white">
-                      #{idx + 1}
-                    </span>
-                    <span className="text-xs font-bold text-[#0B192C]">
-                      {variant.name.trim() || "New Variant"}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getFuelBadgeClass(resolvedFuel)}`}
-                    >
-                      {resolvedFuel}
-                    </span>
-                    {variant.priceDisplay && (
-                      <span className="rounded-full bg-[#E31837]/10 px-2 py-0.5 text-[11px] font-semibold text-[#E31837]">
-                        {variant.priceDisplay}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveVariant(idx, -1)}
-                      title="Move variant up"
-                      aria-label="Move variant up"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === variants.length - 1}
-                      onClick={() => moveVariant(idx, 1)}
-                      title="Move variant down"
-                      aria-label="Move variant down"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => duplicateVariant(idx)}
-                      title="Duplicate variant"
-                      className="inline-flex h-7 items-center gap-1 rounded border border-slate-200 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Copy className="h-3 w-3" /> Duplicate
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeVariant(idx)}
-                      title="Remove variant"
-                      aria-label="Remove variant"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-red-200 text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#0B192C]">
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      onChange={() => toggleFuel(fuel)}
+                      className="h-4 w-4 accent-[#E31837]"
+                    />
+                    <span>{fuel} Ex-Showroom Price</span>
+                  </label>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getFuelBadgeClass(fuel)}`}
+                  >
+                    {enabled ? "Enabled" : "Off"}
+                  </span>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Variant Name *
-                    </label>
-                    <input
-                      required
-                      value={variant.name}
-                      onChange={(e) =>
-                        updateVariant(idx, { name: e.target.value })
-                      }
-                      placeholder="e.g. Z8 L Diesel"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
+                {enabled && (
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                        Price (INR)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={state.exShowroomPrice || ""}
+                        onChange={(e) =>
+                          updateFuelPrice(
+                            fuel,
+                            { exShowroomPrice: Number(e.target.value) || 0 },
+                            true
+                          )
+                        }
+                        placeholder="0 = Price on Request"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                        Display Price Text
+                      </label>
+                      <input
+                        value={state.priceDisplay}
+                        onChange={(e) =>
+                          updateFuelPrice(fuel, { priceDisplay: e.target.value })
+                        }
+                        placeholder="e.g. ₹13.69 Lakh*"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Fuel Type *
-                    </label>
-                    <select
-                      value={resolvedFuel}
-                      onChange={(e) =>
-                        updateVariant(idx, { fuelType: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                    >
-                      {STANDARD_FUEL_TYPES.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Powertrain / Engine
-                    </label>
-                    <input
-                      value={variant.powertrain}
-                      onChange={(e) =>
-                        updateVariant(idx, { powertrain: e.target.value })
-                      }
-                      placeholder="e.g. 2.0L Petrol / 2.2L Diesel"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Transmission
-                    </label>
-                    <input
-                      value={variant.transmission}
-                      onChange={(e) =>
-                        updateVariant(idx, { transmission: e.target.value })
-                      }
-                      placeholder="e.g. 6-Speed MT / AT"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Ex-Showroom (INR)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={variant.exShowroomPrice || ""}
-                      onChange={(e) =>
-                        updateVariant(
-                          idx,
-                          { exShowroomPrice: Number(e.target.value) || 0 },
-                          true
-                        )
-                      }
-                      placeholder="e.g. 1369000"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Price Display Text
-                    </label>
-                    <input
-                      value={variant.priceDisplay}
-                      onChange={(e) =>
-                        updateVariant(idx, { priceDisplay: e.target.value })
-                      }
-                      placeholder="e.g. ₹13.69 Lakh*"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 lg:col-span-6">
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                      Key Highlights
-                    </label>
-                    <input
-                      value={variant.highlights}
-                      onChange={(e) =>
-                        updateVariant(idx, { highlights: e.target.value })
-                      }
-                      placeholder="e.g. 6 airbags, Sony 12-speaker audio, electric sunroof, Adrenox"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
-              );
-            })}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </div>
 
       {/* Colors Builder */}
@@ -490,39 +390,14 @@ export function VehicleVariantsColorsManager({
                   />
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveColor(idx, -1)}
-                      title="Move earlier"
-                      aria-label="Move colour up"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      <ArrowUp className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === colors.length - 1}
-                      onClick={() => moveColor(idx, 1)}
-                      title="Move later"
-                      aria-label="Move colour down"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35"
-                    >
-                      <ArrowDown className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeColor(idx)}
-                    title="Remove colour"
-                    aria-label="Remove colour"
-                    className="inline-flex h-6 w-full items-center justify-center rounded border border-red-200 text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => removeColor(idx)}
+                  aria-label="Remove colour"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             ))}
           </div>
