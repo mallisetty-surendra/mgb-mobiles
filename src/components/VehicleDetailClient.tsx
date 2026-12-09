@@ -40,13 +40,8 @@ export function VehicleDetailClient({
   const allExterior = Array.from(
     new Set([vehicle.primaryImage, ...vehicle.exteriorImages].filter(Boolean))
   );
-  const allInterior = vehicle.interiorImages.filter(Boolean);
-
-  const [galleryTab, setGalleryTab] = useState<"exterior" | "interior">("exterior");
-  const activeImages =
-    galleryTab === "interior" && allInterior.length > 0 ? allInterior : allExterior;
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const currentImg = activeImages[selectedImageIdx] || vehicle.primaryImage;
+  const currentImg = allExterior[selectedImageIdx] || vehicle.primaryImage;
 
   const [selectedColor, setSelectedColor] = useState(
     vehicle.colors[0]?.name || ""
@@ -94,40 +89,8 @@ export function VehicleDetailClient({
           <div className="grid gap-10 lg:grid-cols-12">
             {/* Image Gallery */}
             <div className="lg:col-span-7">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGalleryTab("exterior");
-                      setSelectedImageIdx(0);
-                    }}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                      galleryTab === "exterior"
-                        ? "bg-[#0B192C] text-white"
-                        : "text-slate-600 hover:text-[#0B192C]"
-                    }`}
-                  >
-                    Exterior ({allExterior.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGalleryTab("interior");
-                      setSelectedImageIdx(0);
-                    }}
-                    disabled={allInterior.length === 0}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-40 ${
-                      galleryTab === "interior"
-                        ? "bg-[#0B192C] text-white"
-                        : "text-slate-600 hover:text-[#0B192C]"
-                    }`}
-                  >
-                    Interior ({allInterior.length})
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
+              {vehicle.labels.length > 0 && (
+                <div className="mb-3 flex flex-wrap justify-end gap-1.5">
                   {vehicle.labels.map((label) => (
                     <span
                       key={label}
@@ -143,18 +106,17 @@ export function VehicleDetailClient({
                     </span>
                   ))}
                 </div>
-              </div>
+              )}
 
               {/* Large Display Photo (Natural colors preserved) */}
               <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-100 via-slate-50 to-white shadow-sm">
                 <img
                   src={currentImg}
-                  alt={`${vehicle.name} ${galleryTab} view at MGB Mobiles Mahindra Anantapur`}
+                  alt={`${vehicle.name} at MGB Mobiles Mahindra Anantapur`}
                   className={`h-full w-full ${
                     (currentImg.startsWith("/images/vehicles/") ||
                       currentImg.startsWith("/images/lmm/")) &&
                     currentImg.toLowerCase().endsWith(".png") &&
-                    !currentImg.includes("interior") &&
                     !currentImg.includes("camper")
                       ? "object-contain p-6"
                       : "object-cover"
@@ -163,9 +125,9 @@ export function VehicleDetailClient({
               </div>
 
               {/* Thumbnail Strip */}
-              {activeImages.length > 1 && (
+              {allExterior.length > 1 && (
                 <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
-                  {activeImages.map((img, i) => (
+                  {allExterior.map((img, i) => (
                     <button
                       key={`${img}-${i}`}
                       type="button"
@@ -178,7 +140,7 @@ export function VehicleDetailClient({
                     >
                       <img
                         src={img}
-                        alt={`${vehicle.name} ${galleryTab} photo ${i + 1}`}
+                        alt={`${vehicle.name} photo ${i + 1}`}
                         className="h-full w-full object-cover"
                       />
                     </button>
