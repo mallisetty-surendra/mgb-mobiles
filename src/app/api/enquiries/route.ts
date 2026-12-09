@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { createEnquiry, getEnquiries, updateEnquiryStatus } from "@/lib/db";
 import { appendLeadToGoogleSheet } from "@/lib/google-sheets";
-import type { Enquiry, EnquiryType } from "@/lib/types";
+import type { EnquiryType } from "@/lib/types";
 import { normalizeIndianMobile } from "@/lib/validators";
+
+export const dynamic = "force-dynamic";
+
+function parseOptionalInt(val: unknown): number | null {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 0 || n > 2147483647) return null;
+  return n;
+}
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
@@ -36,59 +45,37 @@ export async function POST(req: Request) {
       email: String(body.email || "").trim(),
       vehicleName: String(body.vehicleName || "").trim(),
       offerTitle: String(body.offerTitle || "").trim(),
-      loanAmount: body.loanAmount ? Number(body.loanAmount) : null,
-      tenureMonths: body.tenureMonths ? Number(body.tenureMonths) : null,
-      downPayment: body.downPayment ? Number(body.downPayment) : null,
+      loanAmount: parseOptionalInt(body.loanAmount),
+      tenureMonths: parseOptionalInt(body.tenureMonths),
+      downPayment: parseOptionalInt(body.downPayment),
       city: String(body.city || "").trim(),
       message: String(body.message || "").trim(),
     };
 
-    let enquiryId: number | string = Date.now();
-    let savedEnquiry: Enquiry | null = null;
-    try {
-      savedEnquiry = await createEnquiry(enquiryInput);
-      enquiryId = savedEnquiry.id;
-    } catch (dbErr) {
-      console.error("[api/enquiries] SQLite write failed:", dbErr);
-    }
+    const savedEnquiry = await createEnquiry(enquiryInput);
 
-    const sheetResult = await appendLeadToGoogleSheet({
-      referenceId: `ENQ-${enquiryId}`,
+    await appendLeadToGoogleSheet({
+      referenceId: `ENQ-${savedEnquiry.id}`,
       leadType: `${enquiryInput.enquiryType} Enquiry`,
-      fullName: enquiryInput.fullName,
-      mobile: enquiryInput.mobile,
-      email: enquiryInput.email,
-      city: enquiryInput.city,
-      vehicleName: enquiryInput.vehicleName,
-      offerTitle: enquiryInput.offerTitle,
-      loanAmount: enquiryInput.loanAmount,
-      tenureMonths: enquiryInput.tenureMonths,
-      downPayment: enquiryInput.downPayment,
-      message: enquiryInput.message,
+      fullName: savedEnquiry.fullName,
+      mobile: savedEnquiry.mobile,
+      email: savedEnquiry.email,
+      city: savedEnquiry.city,
+      vehicleName: savedEnquiry.vehicleName,
+      offerTitle: savedEnquiry.offerTitle,
+      loanAmount: savedEnquiry.loanAmount,
+      tenureMonths: savedEnquiry.tenureMonths,
+      downPayment: savedEnquiry.downPayment,
+      message: savedEnquiry.message,
+    }).catch((sheetErr) => {
+      console.error("[api/enquiries] Google Sheets sync error:", sheetErr);
     });
 
-    if (!savedEnquiry && !sheetResult.sent) {
-      return NextResponse.json(
-        { error: "Unable to submit enquiry." },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        enquiry: savedEnquiry || {
-          id: Number(enquiryId),
-          ...enquiryInput,
-          status: "New" as const,
-          createdAt: new Date().toISOString(),
-        },
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ enquiry: savedEnquiry }, { status: 201 });
   } catch (err) {
     console.error("[api/enquiries] POST failed:", err);
     return NextResponse.json(
-      { error: "Unable to submit enquiry." },
+      { error: "Unable to save enquiry right now. Please try again." },
       { status: 500 }
     );
   }

@@ -8,6 +8,8 @@ import {
 import { appendLeadToGoogleSheet } from "@/lib/google-sheets";
 import { normalizeIndianMobile } from "@/lib/validators";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -378,6 +378,7 @@ async function ensureInitialized(): Promise<void> {
           await client.query("SELECT pg_advisory_xact_lock(73910421)");
           await client.query(SCHEMA_SQL_PG);
           await seedIfEmpty(client);
+          await backfillBundledLeadsIfEmpty(client);
           for (const tbl of [
             "hero_banners",
             "categories",
@@ -603,6 +604,124 @@ function buildSeedStatementsFromBundledDb():
     return vehs.length > 0 ? stmts : null;
   } catch {
     return null;
+  } finally {
+    src?.close();
+  }
+}
+
+/**
+ * Copies existing enquiries, service bookings, and test-drive requests from the
+ * bundled SQLite file when those Postgres tables are empty so prior leads carry over.
+ */
+async function backfillBundledLeadsIfEmpty(pgClient: PoolClient): Promise<void> {
+  const bundledPath = path.join(process.cwd(), "data", "mgb-mobiles.db");
+  if (!fs.existsSync(bundledPath)) return;
+
+  const enqCount = await rawCount("enquiries", pgClient);
+  const srvCount = await rawCount("service_bookings", pgClient);
+  const tdCount = await rawCount("test_drive_bookings", pgClient);
+  if (enqCount > 0 && srvCount > 0 && tdCount > 0) return;
+
+  let src: DatabaseSync | null = null;
+  try {
+    src = new DatabaseSync(bundledPath, { readOnly: true });
+    const stmts: Array<{ sql: string; args: InValue[] }> = [];
+
+    if (enqCount === 0) {
+      const enquiries = src
+        .prepare("SELECT * FROM enquiries ORDER BY id ASC")
+        .all() as Row[];
+      for (const e of enquiries) {
+        stmts.push({
+          sql: `INSERT INTO enquiries (
+            enquiry_type, full_name, mobile, email, vehicle_name, offer_title,
+            loan_amount, tenure_months, down_payment, city, message, status, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            String(e.enquiry_type),
+            String(e.full_name),
+            String(e.mobile),
+            String(e.email ?? ""),
+            String(e.vehicle_name ?? ""),
+            String(e.offer_title ?? ""),
+            e.loan_amount !== null && e.loan_amount !== undefined
+              ? Math.round(Number(e.loan_amount))
+              : null,
+            e.tenure_months !== null && e.tenure_months !== undefined
+              ? Math.round(Number(e.tenure_months))
+              : null,
+            e.down_payment !== null && e.down_payment !== undefined
+              ? Math.round(Number(e.down_payment))
+              : null,
+            String(e.city ?? ""),
+            String(e.message ?? ""),
+            String(e.status ?? "New"),
+            String(e.created_at),
+          ],
+        });
+      }
+    }
+
+    if (srvCount === 0) {
+      const services = src
+        .prepare("SELECT * FROM service_bookings ORDER BY id ASC")
+        .all() as Row[];
+      for (const s of services) {
+        stmts.push({
+          sql: `INSERT INTO service_bookings (
+            customer_name, mobile, vehicle_model, registration_number, service_type,
+            preferred_centre, preferred_date, comments, status, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            String(s.customer_name),
+            String(s.mobile),
+            String(s.vehicle_model),
+            String(s.registration_number),
+            String(s.service_type),
+            String(s.preferred_centre),
+            String(s.preferred_date),
+            String(s.comments ?? ""),
+            String(s.status ?? "Pending"),
+            String(s.created_at),
+          ],
+        });
+      }
+    }
+
+    if (tdCount === 0) {
+      const tds = src
+        .prepare("SELECT * FROM test_drive_bookings ORDER BY id ASC")
+        .all() as Row[];
+      for (const t of tds) {
+        stmts.push({
+          sql: `INSERT INTO test_drive_bookings (
+            full_name, mobile, email, category_slug, vehicle_name, preferred_showroom,
+            preferred_date, preferred_time, city, consent, status, notes, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            String(t.full_name),
+            String(t.mobile),
+            String(t.email ?? ""),
+            String(t.category_slug),
+            String(t.vehicle_name),
+            String(t.preferred_showroom),
+            String(t.preferred_date),
+            String(t.preferred_time),
+            String(t.city),
+            Number(t.consent ?? 1),
+            String(t.status ?? "Pending"),
+            String(t.notes ?? ""),
+            String(t.created_at),
+          ],
+        });
+      }
+    }
+
+    if (stmts.length > 0) {
+      await dbBatch(stmts, pgClient);
+    }
+  } catch {
+    // Skip lead migration cleanly if bundled file lacks a table.
   } finally {
     src?.close();
   }
@@ -1469,6 +1588,13 @@ export async function getEnquiries(): Promise<Enquiry[]> {
   return (await dbAll("SELECT * FROM enquiries ORDER BY id DESC")).map(mapEnquiry);
 }
 
+function toNullableSafeInt(val: number | null | undefined): number | null {
+  if (val === null || val === undefined) return null;
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 0 || n > 2147483647) return null;
+  return n;
+}
+
 export async function createEnquiry(
   data: Omit<Enquiry, "id" | "status" | "createdAt">
 ): Promise<Enquiry> {
@@ -1485,9 +1611,9 @@ export async function createEnquiry(
       data.email,
       data.vehicleName,
       data.offerTitle,
-      data.loanAmount ?? null,
-      data.tenureMonths ?? null,
-      data.downPayment ?? null,
+      toNullableSafeInt(data.loanAmount),
+      toNullableSafeInt(data.tenureMonths),
+      toNullableSafeInt(data.downPayment),
       data.city,
       data.message,
       now,
