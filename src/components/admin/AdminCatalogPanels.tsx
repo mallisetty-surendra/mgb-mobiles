@@ -878,6 +878,8 @@ export function AdminVehiclesPanel({
       }
       setEditing(null);
       await onReload();
+    } catch {
+      setSaveError("Network error while saving vehicle. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -1038,6 +1040,19 @@ export function AdminVehiclesPanel({
                 onChange={(e) =>
                   setEditing({ ...editing, name: e.target.value })
                 }
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                URL Slug (auto-generated if blank)
+              </label>
+              <input
+                value={editing.slug || ""}
+                onChange={(e) =>
+                  setEditing({ ...editing, slug: e.target.value })
+                }
+                placeholder="e.g. mahindra-bolero-neo"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>

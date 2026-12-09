@@ -378,6 +378,21 @@ async function ensureInitialized(): Promise<void> {
           await client.query("SELECT pg_advisory_xact_lock(73910421)");
           await client.query(SCHEMA_SQL_PG);
           await seedIfEmpty(client);
+          for (const tbl of [
+            "hero_banners",
+            "categories",
+            "vehicles",
+            "offers",
+            "locations",
+            "testimonials",
+            "test_drive_bookings",
+            "service_bookings",
+            "enquiries",
+          ]) {
+            await client.query(
+              `SELECT setval(pg_get_serial_sequence('${tbl}', 'id'), COALESCE((SELECT MAX(id) FROM ${tbl}), 1), (SELECT COUNT(*) > 0 FROM ${tbl}))`
+            );
+          }
           await client.query("COMMIT");
         } catch (err) {
           await client.query("ROLLBACK").catch(() => {});
@@ -1079,7 +1094,24 @@ export async function saveVehicle(
   v: Omit<Vehicle, "id" | "createdAt" | "updatedAt"> & { id?: number }
 ): Promise<Vehicle> {
   const now = new Date().toISOString();
-  const slug = slugify(v.slug || v.name);
+  const name = v.name.trim();
+  const slug = slugify(v.slug || name);
+  if (!name || !slug) {
+    throw new Error("Vehicle name and valid URL slug are required.");
+  }
+  const startingPrice = Math.max(0, Math.round(Number(v.startingPrice) || 0));
+  const popularityScore = Math.min(
+    100,
+    Math.max(0, Math.round(Number(v.popularityScore ?? 50) || 50))
+  );
+  const primaryImage =
+    String(v.primaryImage || "").trim() || "/images/vehicles/scorpio-n.png";
+  const normalizedVariants = (Array.isArray(v.variants) ? v.variants : []).map(
+    (item) => ({
+      ...item,
+      exShowroomPrice: Math.max(0, Math.round(Number(item.exShowroomPrice) || 0)),
+    })
+  );
   if (v.id) {
     await dbRun(
       `UPDATE vehicles SET
@@ -1092,10 +1124,10 @@ export async function saveVehicle(
       WHERE id = ?`,
       [
         slug,
-        v.name,
+        name,
         v.categorySlug,
         v.tagline,
-        v.startingPrice,
+        startingPrice,
         v.priceDisplay,
         JSON.stringify(v.fuelTypes),
         JSON.stringify(v.transmissions),
@@ -1105,17 +1137,17 @@ export async function saveVehicle(
         v.powerSpec,
         v.torqueSpec,
         v.safetyNote,
-        v.primaryImage,
+        primaryImage,
         JSON.stringify(v.exteriorImages),
         JSON.stringify(v.interiorImages),
         JSON.stringify(v.colors),
-        JSON.stringify(v.variants),
+        JSON.stringify(normalizedVariants),
         JSON.stringify(v.safetyFeatures),
         JSON.stringify(v.interiorFeatures),
         JSON.stringify(v.techFeatures),
         v.brochureUrl || `/api/vehicles/${slug}/brochure`,
         JSON.stringify(v.labels),
-        v.popularityScore,
+        popularityScore,
         v.isActive ? 1 : 0,
         now,
         v.id,
@@ -1134,10 +1166,10 @@ export async function saveVehicle(
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       slug,
-      v.name,
+      name,
       v.categorySlug,
       v.tagline,
-      v.startingPrice,
+      startingPrice,
       v.priceDisplay,
       JSON.stringify(v.fuelTypes),
       JSON.stringify(v.transmissions),
@@ -1147,17 +1179,17 @@ export async function saveVehicle(
       v.powerSpec,
       v.torqueSpec,
       v.safetyNote,
-      v.primaryImage,
+      primaryImage,
       JSON.stringify(v.exteriorImages),
       JSON.stringify(v.interiorImages),
       JSON.stringify(v.colors),
-      JSON.stringify(v.variants),
+      JSON.stringify(normalizedVariants),
       JSON.stringify(v.safetyFeatures),
       JSON.stringify(v.interiorFeatures),
       JSON.stringify(v.techFeatures),
       v.brochureUrl || `/api/vehicles/${slug}/brochure`,
       JSON.stringify(v.labels),
-      v.popularityScore,
+      popularityScore,
       v.isActive ? 1 : 0,
       now,
       now,
